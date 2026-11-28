@@ -1,19 +1,21 @@
-<nav x-data="{ open: false }" class="site-navigation bg-white border-b border-gray-100 shadow-sm sticky top-0 z-50">
+<nav x-data="{ open: false }" class="site-navigation bg-white/85 dark:bg-gray-900/85 backdrop-blur-xl border-b border-gray-200/70 dark:border-gray-800/80 shadow-xs sticky top-0 z-50 transition-colors duration-200">
     <!-- Primary Navigation Menu -->
     <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex justify-between h-16">
             <div class="flex items-center">
                 <div class="shrink-0 flex items-center">
                     <a href="{{ route('home') }}" class="flex items-center gap-2.5 group">
-                        <img src="{{ asset('logo.png') }}" alt="Logo Bạn hỏi tôi trả lời" class="w-8 h-8 rounded-full object-cover">
-                        <span class="text-sm sm:text-base font-bold text-blue-600 tracking-tight group-hover:text-blue-700 transition-colors whitespace-nowrap">
+                        <div class="relative flex items-center justify-center p-0.5 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 shadow-sm group-hover:shadow-blue-500/25 group-hover:scale-105 transition-all duration-200">
+                            <img src="{{ asset('logo.png') }}" alt="Logo Bạn hỏi tôi trả lời" class="h-9 w-9 shrink-0 object-contain rounded-lg bg-white p-0.5">
+                        </div>
+                        <span class="text-sm sm:text-base font-extrabold bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 bg-clip-text text-transparent tracking-tight group-hover:opacity-90 transition-opacity whitespace-nowrap">
                             {{ config('app.name', 'Bạn hỏi tôi trả lời') }}
                         </span>
                     </a>
                 </div>
 
                 <!-- Navigation Links -->
-                <div class="hidden items-center gap-2 sm:-my-px sm:ms-4 sm:flex whitespace-nowrap">
+                <div class="hidden items-center gap-1.5 sm:-my-px sm:ms-6 sm:flex whitespace-nowrap">
                     <x-nav-link :href="route('home')" :active="request()->routeIs('home')">
                         Trang chủ
                     </x-nav-link>
@@ -51,9 +53,9 @@
                 @auth
                     <!-- Nút Đặt câu hỏi màu xanh nổi bật cho người đã đăng nhập -->
                     @unless(request()->routeIs('home', 'admin.users.*'))
-                        <a href="{{ route('questions.create') }}" class="inline-flex shrink-0 items-center whitespace-nowrap px-2.5 py-1.5 border border-transparent text-xs font-semibold rounded-lg text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition-colors">
+                        <a href="{{ route('questions.create') }}" class="btn-shine inline-flex shrink-0 items-center whitespace-nowrap px-3.5 py-1.5 border border-transparent text-xs font-bold rounded-lg text-white bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-700 hover:to-indigo-700 shadow-sm hover:shadow-blue-500/30 hover:scale-[1.02] active:scale-95 transition-all duration-200">
                             <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/>
                             </svg>
                             Đăng bài
                         </a>
@@ -61,11 +63,11 @@
 
                     <x-dropdown align="right" width="48">
                         <x-slot name="trigger">
-                            <button class="inline-flex items-center whitespace-nowrap px-2.5 py-2 border border-gray-200 text-sm leading-4 font-medium rounded-lg text-gray-700 bg-white hover:bg-gray-50 focus:outline-none transition ease-in-out duration-150">
+                            <button class="inline-flex items-center whitespace-nowrap px-2.5 py-1.5 border border-gray-200/80 dark:border-gray-700 text-sm leading-4 font-medium rounded-lg text-gray-700 dark:text-gray-200 bg-white/80 dark:bg-gray-800/80 hover:bg-gray-50 dark:hover:bg-gray-700/80 focus:outline-none transition ease-in-out duration-150 shadow-2xs">
                                 <x-user-avatar :user="Auth::user()" size="w-6 h-6" text-size="text-xs" class="mr-2" />
-                                <div class="font-medium whitespace-nowrap">{{ Auth::user()->name }}</div>
-                                <span class="ms-1 text-xs font-semibold whitespace-nowrap px-1 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
-                                    {{ Auth::user()->display_reputation }} đ
+                                <div class="font-medium whitespace-nowrap text-xs sm:text-sm">{{ Auth::user()->name }}</div>
+                                <span class="ms-1.5 text-[11px] font-bold whitespace-nowrap px-1.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700/60">
+                                    ★ {{ Auth::user()->display_reputation }}
                                 </span>
                                 <div class="ms-1.5">
                                     <svg class="fill-current h-4 w-4 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
@@ -93,11 +95,11 @@
                         </x-slot>
                     </x-dropdown>
                 @else
-                    <a href="{{ route('login') }}" class="text-sm font-medium text-gray-600 hover:text-blue-600 transition-colors">
+                    <a href="{{ route('login') }}" class="text-xs sm:text-sm font-semibold text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 px-3 py-1.5 rounded-lg transition-colors">
                         Đăng nhập
                     </a>
                     @if (Route::has('register'))
-                        <a href="{{ route('register') }}" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 shadow-sm transition-colors">
+                        <a href="{{ route('register') }}" class="btn-shine inline-flex items-center px-3.5 py-1.5 text-xs sm:text-sm font-semibold rounded-lg text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-sm hover:shadow-blue-500/25 active:scale-95 transition-all">
                             Đăng ký
                         </a>
                     @endif

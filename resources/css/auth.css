@@ -37,15 +37,11 @@
 }
 
 .auth-brand__mark {
-    display: grid;
     width: 34px;
     height: 34px;
-    place-items: center;
-    border-radius: 12px;
-    color: #fff;
-    background: var(--auth-purple);
+    object-fit: contain;
+    border-radius: 50%;
     box-shadow: 0 6px 15px rgb(119 81 163 / 24%);
-    font-size: 18px;
 }
 
 .auth-layout {

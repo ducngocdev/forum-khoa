@@ -7,14 +7,21 @@
 
         <title>{{ config('app.name', 'Hỏi đáp Khoa') }}</title>
 
+        <link rel="icon" href="{{ asset('logo.png') }}" type="image/png">
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700&display=swap" rel="stylesheet">
         @vite(['resources/css/app.css', 'resources/css/auth.css', 'resources/js/app.js'])
     </head>
-    <body class="font-sans antialiased">
+    <body class="font-sans antialiased auth-body-animated">
+        <div class="ambient-scenery-wrapper" aria-hidden="true">
+            <div class="ambient-orb ambient-orb--1"></div>
+            <div class="ambient-orb ambient-orb--2"></div>
+            <div class="ambient-orb ambient-orb--3"></div>
+            <div class="ambient-grid-pattern"></div>
+        </div>
         <main class="auth-page">
             <a class="auth-brand" href="{{ route('home') }}" aria-label="Về trang chủ">
-                <span class="auth-brand__mark">H</span>
+                <img class="auth-brand__mark" src="{{ asset('logo.png') }}" alt="" width="34" height="34">
                 <span>{{ config('app.name', 'Hỏi đáp Khoa') }}</span>
             </a>
 

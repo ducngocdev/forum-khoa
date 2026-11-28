@@ -9,7 +9,25 @@ class CommentController extends Controller
     public function store(Request $r)
     {
         $d = $r->validate(['type' => 'required|in:question,answer', 'id' => 'required|integer', 'body' => 'required|string|min:3|max:1000']);
-        Forum::resolve($d['type'], $d['id'])->comments()->create(['user_id' => $r->user()->id, 'body' => $d['body']]);
+        $comment = Forum::resolve($d['type'], $d['id'])->comments()->create(['user_id' => $r->user()->id, 'body' => $d['body']]);
+
+        if ($r->expectsJson() || $r->ajax()) {
+            $comment->load('user');
+            return response()->json([
+                'success' => true,
+                'comment' => [
+                    'id' => $comment->id,
+                    'body' => $comment->body,
+                    'user_id' => $comment->user->id,
+                    'user_name' => $comment->user->name,
+                    'user_url' => route('users.show', $comment->user),
+                    'avatar_url' => $comment->user->avatar_path ? asset('storage/' . $comment->user->avatar_path) : null,
+                    'avatar_letter' => mb_substr($comment->user->name, 0, 1),
+                    'created_at_human' => $comment->created_at->diffForHumans(),
+                ],
+            ]);
+        }
+
         return back();
     }
 

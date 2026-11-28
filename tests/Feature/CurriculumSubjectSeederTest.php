@@ -20,9 +20,12 @@ class CurriculumSubjectSeederTest extends TestCase
         $seeder->run();
 
         $this->assertSame($firstCount, Subject::count());
-        $this->assertGreaterThan(130, $firstCount);
+        $this->assertSame(100, $firstCount);
         $this->assertSame('Lập trình Web ASPX', Subject::where('code', 'IN4309N')->value('name'));
-        $this->assertSame('Tiếng Anh 1', Subject::where('code', 'GE4410')->value('name'));
+        $this->assertSame('Phương pháp nghiên cứu khoa học', Subject::where('code', 'IN4040')->value('name'));
         $this->assertSame('Bảo mật Website', Subject::where('code', 'IN4518')->value('name'));
+        $this->assertSame('Lập trình căn bản', Subject::where('code', 'IN4012N')->value('name'));
+        $this->assertSame('Nhập môn ngành Khoa học máy tính', Subject::where('code', 'IN4500')->value('name'));
+        $this->assertSame('Nhập môn ngành Công nghệ thông tin', Subject::where('code', 'IN4530')->value('name'));
     }
 }

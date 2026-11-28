@@ -20,16 +20,14 @@ class DatabaseSeeder extends Seeder
         User::firstOrCreate(['email' => 'b@forum.test'], ['name' => 'Sinh viên B', 'password' => 'password']);
         User::factory(8)->create();
 
-        $subjects = collect([
-            ['CT101', 'Lập trình căn bản'],
-            ['CT172', 'Cơ sở dữ liệu'],
-            ['CT173', 'Mạng máy tính'],
-            ['CT200', 'Công nghệ Web'],
-        ])->map(fn ($subject) => Subject::firstOrCreate(
-            ['code' => $subject[0]],
-            ['name' => $subject[1]]
-        ));
         $this->call(CurriculumSubjectSeeder::class);
+
+        $subjects = collect([
+            Subject::where('code', 'IN4012N')->firstOrFail(),
+            Subject::where('code', 'IN4107')->firstOrFail(),
+            Subject::where('code', 'IN4227')->firstOrFail(),
+            Subject::where('code', 'IN4309N')->firstOrFail(),
+        ]);
 
         $tags = collect([
             ['php', 'php'],
