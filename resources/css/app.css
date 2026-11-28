@@ -3059,3 +3059,12 @@ html[data-theme="dark"] .stat-card:hover {
     border-color: rgba(99, 102, 241, 0.4);
     box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.45);
 }
+/* Khi bật "giảm chuyển động" thì hiện nội dung ngay, không ẩn chờ animation */
+@media (prefers-reduced-motion: reduce) {
+    .reveal,
+    .reveal-left,
+    .reveal-right {
+        opacity: 1 !important;
+        transform: none !important;
+    }
+}
