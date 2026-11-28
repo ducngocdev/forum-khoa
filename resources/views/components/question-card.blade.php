@@ -1,6 +1,9 @@
 @props(['question'])
 
-<article class="question-feed-card">
+<article class="question-feed-card"
+         data-card-id="{{ $question->id }}"
+         data-comments-url="{{ route('questions.comments-panel', $question) }}"
+         data-post-url="{{ route('questions.show', $question) }}">
     <header class="question-feed-card__header">
         <x-user-avatar :user="$question->user" size="w-11 h-11" text-size="text-sm" />
         <div class="min-w-0 flex-1">
@@ -17,7 +20,13 @@
             </div>
         </div>
         <span class="question-feed-card__status {{ $question->post_type === 'share' ? 'is-share' : ($question->accepted_answer_id ? 'is-answered' : '') }}">
-            {{ $question->post_type === 'share' ? 'Chia sẻ' : ($question->accepted_answer_id ? 'Đã giải đáp' : 'Thắc mắc') }}
+            @if($question->post_type === 'share')
+                <span>✨ Chia sẻ</span>
+            @elseif($question->accepted_answer_id)
+                <span>✓ Đã giải đáp</span>
+            @else
+                <span>❓ Thắc mắc</span>
+            @endif
         </span>
     </header>
 
@@ -73,12 +82,35 @@
                 'usefulnessOnly' => $question->post_type === 'share',
             ])
         </div>
-        <a href="{{ route('questions.show', $question) }}{{ $question->post_type === 'share' ? '#post-comments' : '#answer-form' }}">
+
+        {{-- Nút Bình luận — mở bảng nhỏ và chọn tab bình luận --}}
+        <button type="button" class="question-feed-card__comment-btn" data-inline-discussion-trigger="comments"
+                aria-expanded="false" aria-label="Bình luận">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                      d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/>
             </svg>
-            {{ $question->post_type === 'share' ? 'Bình luận' : 'Trả lời' }}
-        </a>
-        <a href="{{ route('questions.show', $question) }}">Xem thảo luận</a>
+            <span>Bình luận</span>
+            @if(($question->comments_count ?? 0) > 0)
+                <span class="question-feed-card__comment-count" data-trigger-comments-count>{{ $question->comments_count }}</span>
+            @endif
+        </button>
+
+        {{-- Nút Xem thảo luận — cũng mở bảng nhỏ và chọn tab thảo luận / câu trả lời --}}
+        <button type="button" class="question-feed-card__comment-btn" data-inline-discussion-trigger="answers"
+                aria-expanded="false" aria-label="Xem thảo luận">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                      d="M17 8h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2v4l-4-4H9a1.994 1.994 0 0 1-1.414-.586m0 0L11 14h4a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2v4l.586-.586Z"/>
+            </svg>
+            <span>Xem thảo luận</span>
+            @if(($question->answers_count ?? 0) > 0)
+                <span class="question-feed-card__comment-count" data-trigger-answers-count>{{ $question->answers_count }}</span>
+            @endif
+        </button>
     </footer>
+
+    {{-- Panel bình luận inline (ẩn mặc định, JS sẽ inject HTML vào đây) --}}
+    <div class="inline-comment-panel" data-inline-comments-panel hidden aria-live="polite"></div>
+
 </article>

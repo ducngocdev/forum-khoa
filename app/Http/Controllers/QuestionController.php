@@ -129,6 +129,23 @@ class QuestionController extends Controller
         return view('questions.show', compact('question', 'answers'));
     }
 
+    /** Panel bình luận & thảo luận inline — trả về HTML fragment */
+    public function commentsPanel(Question $question)
+    {
+        abort_if($question->is_hidden, 404);
+        $visibleComments = fn ($c) => $c->where('is_hidden', false)->with('user')->orderBy('created_at', 'asc')->limit(40);
+        $question->load([
+            'comments' => $visibleComments,
+            'user',
+            'answers' => fn ($a) => $a->where('is_hidden', false)
+                ->with(['user'])
+                ->orderByRaw('CASE WHEN id = ? THEN 1 ELSE 0 END DESC', [$question->accepted_answer_id ?? 0])
+                ->orderByDesc('score')
+                ->limit(20),
+        ]);
+        return view('questions.comments-panel', compact('question'));
+    }
+
     public function destroy(Request $r, Question $question)
     {
         abort_unless($question->user_id === $r->user()->id, 403);

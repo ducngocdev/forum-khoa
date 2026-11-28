@@ -1,10 +1,13 @@
 import './bootstrap';
+import './animations';
+import { initInlineComments } from './inline-comments';
 
 import Alpine from 'alpinejs';
 
 window.Alpine = Alpine;
 
 Alpine.start();
+initInlineComments();
 
 const themeButtons = document.querySelectorAll('[data-theme-toggle]');
 
@@ -123,12 +126,170 @@ function getEditableField(target) {
 }
 
 function hideWritingCursor() {
-    writingCursor.classList.remove('is-visible');
+    writingCursor.classList.remove('is-visible', 'is-writing');
     document.documentElement.classList.remove('writing-cursor-active');
 }
 
+let typingAnimationTimer = null;
+let activeEditableField = null;
+
+function getCaretCoordinatesForInput(input) {
+    const rect = input.getBoundingClientRect();
+    const style = window.getComputedStyle(input);
+    const paddingLeft = parseFloat(style.paddingLeft) || 14;
+    const fontSize = parseFloat(style.fontSize) || 14;
+    const fontFamily = style.fontFamily || 'sans-serif';
+    const fontWeight = style.fontWeight || 'normal';
+
+    const text = input.value || '';
+    const caretPos = typeof input.selectionEnd === 'number' ? input.selectionEnd : text.length;
+    const textBeforeCaret = text.slice(0, caretPos);
+
+    if (!getCaretCoordinatesForInput.canvas) {
+        getCaretCoordinatesForInput.canvas = document.createElement('canvas');
+    }
+    const ctx = getCaretCoordinatesForInput.canvas.getContext('2d');
+    ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+    const textWidth = ctx.measureText(textBeforeCaret).width;
+
+    const scrollLeft = input.scrollLeft || 0;
+    const x = rect.left + paddingLeft + textWidth - scrollLeft;
+    const y = rect.top + (rect.height / 2);
+    return { x, y };
+}
+
+function getCaretCoordinatesForTextarea(textarea) {
+    let mirror = document.getElementById('textarea-caret-mirror');
+    if (!mirror) {
+        mirror = document.createElement('div');
+        mirror.id = 'textarea-caret-mirror';
+        mirror.style.position = 'fixed';
+        mirror.style.top = '-9999px';
+        mirror.style.left = '-9999px';
+        mirror.style.visibility = 'hidden';
+        mirror.style.whiteSpace = 'pre-wrap';
+        mirror.style.wordWrap = 'break-word';
+        mirror.style.overflowWrap = 'break-word';
+        mirror.style.pointerEvents = 'none';
+        document.body.appendChild(mirror);
+    }
+    const style = window.getComputedStyle(textarea);
+    const properties = [
+        'boxSizing', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+        'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+        'fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'wordSpacing'
+    ];
+    properties.forEach((p) => { mirror.style[p] = style[p]; });
+    mirror.style.width = `${textarea.clientWidth}px`;
+
+    const text = textarea.value || '';
+    const caretPos = typeof textarea.selectionEnd === 'number' ? textarea.selectionEnd : text.length;
+    const textBefore = text.slice(0, caretPos);
+
+    mirror.textContent = textBefore;
+    const marker = document.createElement('span');
+    marker.textContent = '|';
+    mirror.appendChild(marker);
+
+    const rect = textarea.getBoundingClientRect();
+    const markerOffsetLeft = marker.offsetLeft;
+    const markerOffsetTop = marker.offsetTop;
+
+    const x = rect.left + markerOffsetLeft - textarea.scrollLeft;
+    const y = rect.top + markerOffsetTop - textarea.scrollTop + (parseFloat(style.lineHeight) || 20);
+    return { x, y };
+}
+
+function updatePenPositionAtCaret(field, isWriting = false) {
+    if (!field || !(field instanceof Element)) return;
+
+    let coords;
+    if (field.tagName.toLowerCase() === 'textarea') {
+        coords = getCaretCoordinatesForTextarea(field);
+    } else {
+        coords = getCaretCoordinatesForInput(field);
+    }
+
+    const rect = field.getBoundingClientRect();
+    const boundedX = Math.max(rect.left + 4, Math.min(rect.right - 8, coords.x));
+    const boundedY = Math.max(rect.top + 4, Math.min(rect.bottom - 4, coords.y));
+
+    document.documentElement.classList.add('writing-cursor-active');
+    writingCursor.classList.add('is-visible');
+
+    const penX = `${boundedX - 2}px`;
+    const penY = `${boundedY - 39}px`;
+    writingCursor.style.setProperty('--pen-x', penX);
+    writingCursor.style.setProperty('--pen-y', penY);
+    writingCursor.style.transform = `translate3d(${penX}, ${penY}, 0)`;
+
+    if (isWriting) {
+        writingCursor.classList.remove('is-writing');
+        void writingCursor.offsetWidth;
+        writingCursor.classList.add('is-writing');
+
+        clearTimeout(typingAnimationTimer);
+        typingAnimationTimer = setTimeout(() => {
+            writingCursor.classList.remove('is-writing');
+        }, 320);
+    }
+}
+
+document.addEventListener('focusin', (event) => {
+    const field = getEditableField(event.target);
+    if (field) {
+        activeEditableField = field;
+        updatePenPositionAtCaret(field, false);
+    }
+});
+
+document.addEventListener('focusout', (event) => {
+    const field = getEditableField(event.target);
+    if (field && activeEditableField === field) {
+        activeEditableField = null;
+        hideWritingCursor();
+    }
+});
+
+document.addEventListener('input', (event) => {
+    const field = getEditableField(event.target);
+    if (field) {
+        activeEditableField = field;
+        updatePenPositionAtCaret(field, true);
+    }
+});
+
+document.addEventListener('keydown', (event) => {
+    const field = getEditableField(event.target);
+    if (field && !['Shift', 'Control', 'Alt', 'Meta', 'Escape', 'Tab'].includes(event.key)) {
+        activeEditableField = field;
+        updatePenPositionAtCaret(field, true);
+    }
+});
+
+document.addEventListener('keyup', (event) => {
+    const field = getEditableField(event.target);
+    if (field) {
+        activeEditableField = field;
+        updatePenPositionAtCaret(field, false);
+    }
+});
+
+document.addEventListener('selectionchange', () => {
+    if (activeEditableField && document.activeElement === activeEditableField) {
+        updatePenPositionAtCaret(activeEditableField, false);
+    }
+});
+
 document.addEventListener('pointermove', (event) => {
-    const field = event.pointerType === 'touch' ? null : getEditableField(event.target);
+    if (event.pointerType === 'touch') return;
+    const field = getEditableField(event.target);
+
+    // If an editable field is actively focused, keep the pen at caret position
+    if (activeEditableField && document.activeElement === activeEditableField) {
+        return;
+    }
+
     if (!field) {
         hideWritingCursor();
         return;
@@ -136,16 +297,22 @@ document.addEventListener('pointermove', (event) => {
 
     document.documentElement.classList.add('writing-cursor-active');
     writingCursor.classList.add('is-visible');
-    writingCursor.style.transform = `translate3d(${event.clientX - 2}px, ${event.clientY - 39}px, 0)`;
+    const px = `${event.clientX - 2}px`;
+    const py = `${event.clientY - 39}px`;
+    writingCursor.style.setProperty('--pen-x', px);
+    writingCursor.style.setProperty('--pen-y', py);
+    writingCursor.style.transform = `translate3d(${px}, ${py}, 0)`;
 });
 
 document.addEventListener('pointerout', (event) => {
-    if (getEditableField(event.target) && !getEditableField(event.relatedTarget)) {
+    if (!activeEditableField && getEditableField(event.target) && !getEditableField(event.relatedTarget)) {
         hideWritingCursor();
     }
 });
 
-document.addEventListener('pointercancel', hideWritingCursor);
+document.addEventListener('pointercancel', () => {
+    if (!activeEditableField) hideWritingCursor();
+});
 window.addEventListener('blur', hideWritingCursor);
 
 const questionReturnPositionKey = 'forum-question-return-position';

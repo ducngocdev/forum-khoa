@@ -1,61 +1,97 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex w-full items-center justify-between gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
             <div>
-                <h2 class="text-xl font-bold text-white">Sách cũ trong Khoa</h2>
-                <p class="text-sm text-blue-100 mt-1">Mua lại hoặc nhận sách được tặng từ thành viên khác.</p>
+                <h2 class="text-xl sm:text-2xl font-black text-white leading-tight flex items-center gap-2">
+                    <span>📖</span> Trao đổi giáo trình & Sách cũ
+                </h2>
+                <p class="text-xs sm:text-sm text-blue-100 mt-1">Mua lại hoặc nhận sách được tặng từ thầy cô và bạn học trong Khoa.</p>
             </div>
             @auth
-                <a href="{{ route('books.create') }}" class="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-blue-700 shadow-sm transition-colors hover:bg-blue-50">
+                <a href="{{ route('books.create') }}" class="btn-shine inline-flex items-center gap-1.5 rounded-xl bg-white px-4.5 py-2 text-sm font-bold text-blue-700 shadow-md transition-all hover:bg-blue-50 hover:shadow-lg hover:scale-105 active:scale-95 shrink-0">
                     <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
                     </svg>
-                    Đăng sách
+                    Đăng tin sách
                 </a>
             @endauth
         </div>
     </x-slot>
 
-    <div class="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-5">
-        <form method="GET" class="bg-white rounded-xl border border-gray-100 shadow-sm p-4 flex flex-col sm:flex-row gap-3">
-            <input name="q" value="{{ request('q') }}" placeholder="Tìm tên sách hoặc tác giả..." class="flex-1 rounded-lg border-gray-300 text-sm">
-            <select name="type" class="rounded-lg border-gray-300 text-sm">
-                <option value="">Tất cả</option>
-                <option value="sale" @selected(request('type') === 'sale')>Đang bán</option>
-                <option value="giveaway" @selected(request('type') === 'giveaway')>Cho tặng</option>
+    <div class="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
+        <form method="GET" class="bg-white/90 dark:bg-gray-800/90 backdrop-blur-md rounded-2xl border border-gray-100 dark:border-gray-700/80 shadow-xs p-4 flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    </svg>
+                </div>
+                <input name="q" value="{{ request('q') }}" placeholder="Tìm tên sách, giáo trình hoặc tác giả..." class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-1 focus:ring-blue-500">
+            </div>
+            <select name="type" class="rounded-xl border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs sm:text-sm py-2 px-3">
+                <option value="">Tất cả phân loại</option>
+                <option value="sale" @selected(request('type') === 'sale')>Đang bán lại</option>
+                <option value="giveaway" @selected(request('type') === 'giveaway')>Tặng miễn phí</option>
             </select>
-            <button class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors">Lọc</button>
+            <button class="btn-shine px-5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs sm:text-sm font-bold transition-all shadow-sm">
+                Lọc kết quả
+            </button>
         </form>
 
         @if(session('status') === 'book-created')
-            <div class="rounded-lg bg-blue-50 px-4 py-3 text-sm text-blue-700">Đã đăng thông tin sách.</div>
+            <div class="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300 font-medium">
+                ✓ Đã đăng thông tin sách thành công.
+            </div>
         @endif
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             @forelse($books as $book)
-                <article class="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex flex-col">
-                    @if($book->image_path)
-                        <img src="{{ asset('storage/' . $book->image_path) }}" alt="Ảnh sách {{ $book->title }}" class="mb-4 h-48 w-full rounded-lg object-cover">
-                    @endif
-                    <div class="flex items-start justify-between gap-3">
-                        <h3 class="font-bold text-gray-900">{{ $book->title }}</h3>
-                        <span class="shrink-0 px-2 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700">
-                            {{ $book->type === 'giveaway' ? 'Cho tặng' : 'Bán' }}
-                        </span>
+                <article class="reveal bg-white/90 dark:bg-gray-800/90 backdrop-blur-md rounded-2xl border border-gray-100 dark:border-gray-700/80 shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-300 p-5 flex flex-col justify-between">
+                    <div>
+                        @if($book->image_path)
+                            <div class="mb-4 h-48 w-full overflow-hidden rounded-xl bg-gray-100 dark:bg-gray-700">
+                                <img src="{{ asset('storage/' . $book->image_path) }}" alt="Ảnh sách {{ $book->title }}" class="h-full w-full object-cover transform hover:scale-105 transition-transform duration-300">
+                            </div>
+                        @endif
+                        <div class="flex items-start justify-between gap-3">
+                            <h3 class="font-extrabold text-gray-900 dark:text-white text-sm sm:text-base leading-snug">{{ $book->title }}</h3>
+                            <span class="shrink-0 px-2.5 py-0.5 rounded-full text-xs font-bold {{ $book->type === 'giveaway' ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700/60' : 'bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-700/60' }}">
+                                {{ $book->type === 'giveaway' ? '🎁 Tặng' : '🏷️ Bán' }}
+                            </span>
+                        </div>
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1 font-medium">{{ $book->author ?: 'Chưa cập nhật tác giả' }}</p>
+                        <p class="text-xs sm:text-sm text-gray-600 dark:text-gray-300 mt-3 line-clamp-3 leading-relaxed">{{ $book->description ?: 'Không có mô tả chi tiết.' }}</p>
                     </div>
-                    <p class="text-sm text-gray-500 mt-1">{{ $book->author ?: 'Chưa cập nhật tác giả' }}</p>
-                    <p class="text-sm text-gray-700 mt-4 flex-1">{{ $book->description ?: 'Không có mô tả.' }}</p>
-                    <div class="mt-4 pt-3 border-t border-gray-100 text-sm space-y-1">
-                        <div><span class="text-gray-500">Tình trạng:</span> {{ ['new' => 'Mới', 'good' => 'Tốt', 'used' => 'Đã qua sử dụng'][$book->condition] }}</div>
-                        <div class="font-bold text-blue-700">{{ $book->type === 'giveaway' ? 'Miễn phí' : number_format($book->price ?? 0) . ' đ' }}</div>
-                        <div class="text-gray-500">Đăng bởi <a class="text-blue-600 hover:underline" href="{{ route('users.show', $book->user) }}">{{ $book->user->name }}</a></div>
-                        @if($book->contact)<div class="text-gray-600">Liên hệ: {{ $book->contact }}</div>@endif
+
+                    <div class="mt-5 pt-3.5 border-t border-gray-100 dark:border-gray-700/60 text-xs space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-gray-400">Tình trạng:</span>
+                            <span class="font-semibold text-gray-700 dark:text-gray-300">{{ ['new' => 'Mới 100%', 'good' => 'Còn tốt (90%)', 'used' => 'Đã qua sử dụng'][$book->condition] ?? 'Đã qua sử dụng' }}</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-gray-400">Giá:</span>
+                            <span class="font-black text-sm {{ $book->type === 'giveaway' ? 'text-emerald-600 dark:text-emerald-400' : 'text-blue-600 dark:text-blue-400' }}">
+                                {{ $book->type === 'giveaway' ? 'Miễn phí' : number_format($book->price ?? 0) . ' đ' }}
+                            </span>
+                        </div>
+                        <div class="pt-1 flex items-center justify-between text-[11px] text-gray-500 dark:text-gray-400">
+                            <span>Đăng bởi <a class="font-bold text-blue-600 dark:text-blue-400 hover:underline" href="{{ route('users.show', $book->user) }}">{{ $book->user->name }}</a></span>
+                            @if($book->contact)
+                                <span class="text-gray-400">LH: {{ $book->contact }}</span>
+                            @endif
+                        </div>
                     </div>
                 </article>
             @empty
-                <div class="sm:col-span-2 lg:col-span-3 bg-white rounded-xl border border-gray-100 p-10 text-center text-gray-500">Chưa có sách phù hợp.</div>
+                <div class="sm:col-span-2 lg:col-span-3 bg-white/90 dark:bg-gray-800/90 rounded-2xl border border-gray-100 dark:border-gray-700/80 p-12 text-center text-gray-400">
+                    <div class="text-4xl mb-2">📚</div>
+                    <h3 class="text-base font-bold text-gray-800 dark:text-gray-200">Chưa có sách nào phù hợp</h3>
+                    <p class="text-xs text-gray-500 mt-1">Hãy là người đầu tiên đăng sách để trao đổi cùng bạn học!</p>
+                </div>
             @endforelse
         </div>
-        {{ $books->links() }}
+        <div class="pt-4">
+            {{ $books->links() }}
+        </div>
     </div>
 </x-app-layout>

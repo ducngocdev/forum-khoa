@@ -39,5 +39,6 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
 });
 
 Route::get('/questions/{question}', [QuestionController::class, 'show'])->name('questions.show');
+Route::get('/questions/{question}/comments-panel', [QuestionController::class, 'commentsPanel'])->name('questions.comments-panel');
 
 require __DIR__ . '/auth.php';

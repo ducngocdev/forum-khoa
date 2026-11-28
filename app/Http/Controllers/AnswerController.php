@@ -12,7 +12,27 @@ class AnswerController extends Controller
     {
         abort_if($question->is_hidden, 404);
         $d = $r->validate(['body' => 'required|string|min:10']);
-        $question->answers()->create(['user_id' => $r->user()->id, 'body' => $d['body']]);
+        $answer = $question->answers()->create(['user_id' => $r->user()->id, 'body' => $d['body']]);
+
+        if ($r->expectsJson() || $r->ajax()) {
+            $answer->load('user');
+            return response()->json([
+                'success' => true,
+                'answer' => [
+                    'id' => $answer->id,
+                    'body' => $answer->body,
+                    'rendered_body' => \Illuminate\Support\Str::markdown($answer->body, ['html_input' => 'escape', 'allow_unsafe_links' => false]),
+                    'score' => $answer->score ?? 0,
+                    'user_id' => $answer->user->id,
+                    'user_name' => $answer->user->name,
+                    'user_url' => route('users.show', $answer->user),
+                    'avatar_url' => $answer->user->avatar_path ? asset('storage/' . $answer->user->avatar_path) : null,
+                    'avatar_letter' => mb_substr($answer->user->name, 0, 1),
+                    'created_at_human' => $answer->created_at->diffForHumans(),
+                ],
+            ]);
+        }
+
         return back();
     }
 
