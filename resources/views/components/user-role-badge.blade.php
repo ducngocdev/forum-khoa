@@ -7,7 +7,7 @@
     [$label, $badgeClass] = match (true) {
         $role === 'admin' => ['Quản trị', 'user-role-badge--admin'],
         $role === 'moderator' => ['Kiểm duyệt', 'user-role-badge--moderator'],
-        in_array($academicTitle, ['giảng viên', 'giáo viên'], true) => [$academicTitleLabel, 'user-role-badge--educator'],
+        $role === 'teacher' || in_array($academicTitle, ['giảng viên', 'giáo viên'], true) => [filled($academicTitleLabel) ? $academicTitleLabel : 'Giảng viên', 'user-role-badge--educator'],
         in_array($academicTitle, ['đã tốt nghiệp', 'cựu sinh viên'], true) => [$academicTitleLabel, 'user-role-badge--graduate'],
         $academicTitle === 'sinh viên' || $role === 'student' => ['Sinh viên', 'user-role-badge--student'],
         filled($academicTitleLabel) => [$academicTitleLabel, 'user-role-badge--member'],

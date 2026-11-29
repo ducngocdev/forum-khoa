@@ -8,14 +8,6 @@
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
                 <!-- Nội dung chính Hero bên trái -->
                 <div class="lg:col-span-7 space-y-5">
-                    <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 backdrop-blur-md text-blue-200 border border-white/15 shadow-xs">
-                        <span class="relative flex h-2 w-2">
-                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
-                        </span>
-                        Cộng đồng học thuật khoa CNTT
-                    </div>
-
                     <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
                         Bạn hỏi <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-sky-300">tôi trả lời</span>
                     </h1>

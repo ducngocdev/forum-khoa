@@ -29,6 +29,14 @@
                         Sách cũ
                     </x-nav-link>
                     @auth
+                        <x-nav-link :href="route('friends.index')" :active="request()->routeIs('friends.*')" class="relative">
+                            <span>Bạn bè</span>
+                            @if(Auth::user()->pendingReceivedRequestsCount() > 0)
+                                <span class="ms-1.5 px-1.5 py-0.2 rounded-full text-[10px] font-black bg-red-600 text-white">
+                                    {{ Auth::user()->pendingReceivedRequestsCount() }}
+                                </span>
+                            @endif
+                        </x-nav-link>
                         @if(auth()->user()->isModerator())
                             <x-nav-link :href="route('moderation')" :active="request()->routeIs('moderation')">
                                 Kiểm duyệt
@@ -61,6 +69,88 @@
                         </a>
                     @endunless
 
+                    <!-- Notification Bell Dropdown -->
+                    <div class="relative" x-data="{
+                        open: false,
+                        unreadCount: {{ Auth::user()->unreadNotifications()->count() }},
+                        notifications: [],
+                        loaded: false,
+                        loading: false,
+                        async fetchNotifications() {
+                            if (this.loaded) return;
+                            this.loading = true;
+                            try {
+                                const res = await fetch('{{ route('notifications.unread') }}');
+                                const data = await res.json();
+                                this.unreadCount = data.unread_count;
+                                this.notifications = data.notifications;
+                                this.loaded = true;
+                            } catch (e) {
+                                console.error(e);
+                            } finally {
+                                this.loading = false;
+                            }
+                        },
+                        async markAllRead() {
+                            try {
+                                await fetch('{{ route('notifications.mark-all-read') }}', {
+                                    method: 'POST',
+                                    headers: {
+                                        'X-CSRF-TOKEN': document.querySelector('meta[name=\'csrf-token\']').getAttribute('content'),
+                                        'Accept': 'application/json'
+                                    }
+                                });
+                                this.unreadCount = 0;
+                                this.notifications.forEach(n => n.read_at = new Date().toISOString());
+                            } catch (e) {
+                                console.error(e);
+                            }
+                        }
+                    }">
+                        <button @click="open = !open; if(open) fetchNotifications()" type="button" class="relative p-2 text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition" aria-label="Thông báo">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+                            </svg>
+                            <span x-show="unreadCount > 0" x-text="unreadCount > 9 ? '9+' : unreadCount" class="absolute top-1 right-1 flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-red-600 rounded-full shadow-xs"></span>
+                        </button>
+
+                        <div x-show="open" @click.outside="open = false" x-cloak class="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white dark:bg-gray-800 shadow-xl border border-gray-100 dark:border-gray-700 py-2 z-50 overflow-hidden">
+                            <div class="px-4 py-2.5 border-b border-gray-100 dark:border-gray-700/60 flex items-center justify-between">
+                                <div class="flex items-center gap-1.5 font-bold text-sm text-gray-900 dark:text-gray-100">
+                                    <span>🔔 Thông báo</span>
+                                    <span x-show="unreadCount > 0" class="text-xs font-semibold px-1.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300" x-text="unreadCount + ' mới'"></span>
+                                </div>
+                                <button x-show="unreadCount > 0" @click="markAllRead()" type="button" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                                    Đã đọc tất cả
+                                </button>
+                            </div>
+
+                            <div class="max-h-80 overflow-y-auto divide-y divide-gray-100 dark:divide-gray-700/50">
+                                <template x-if="loading">
+                                    <div class="py-8 text-center text-xs text-gray-400">Đang tải thông báo...</div>
+                                </template>
+                                <template x-if="!loading && notifications.length === 0">
+                                    <div class="py-8 text-center text-xs text-gray-400">Không có thông báo mới</div>
+                                </template>
+                                <template x-for="item in notifications" :key="item.id">
+                                    <a :href="item.data.url || '{{ route('notifications.index') }}'" class="block px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-750 transition" :class="{'bg-blue-50/50 dark:bg-blue-950/20': !item.read_at}">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <p class="text-xs font-bold" :class="!item.read_at ? 'text-blue-900 dark:text-blue-200' : 'text-gray-800 dark:text-gray-200'" x-text="item.data.title"></p>
+                                            <span class="text-[10px] text-gray-400 whitespace-nowrap" x-text="item.created_at_human"></span>
+                                        </div>
+                                        <p class="text-xs text-gray-600 dark:text-gray-400 mt-0.5 line-clamp-2" x-text="item.data.message"></p>
+                                    </a>
+                                </template>
+                            </div>
+
+                            <div class="px-4 py-2 border-t border-gray-100 dark:border-gray-700/60 bg-gray-50/60 dark:bg-gray-800/80 text-center">
+                                <a href="{{ route('notifications.index') }}" class="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline">
+                                    Xem tất cả thông báo →
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
                     <x-dropdown align="right" width="48">
                         <x-slot name="trigger">
                             <button class="inline-flex items-center whitespace-nowrap px-2.5 py-1.5 border border-gray-200/80 dark:border-gray-700 text-sm leading-4 font-medium rounded-lg text-gray-700 dark:text-gray-200 bg-white/80 dark:bg-gray-800/80 hover:bg-gray-50 dark:hover:bg-gray-700/80 focus:outline-none transition ease-in-out duration-150 shadow-2xs">
@@ -80,6 +170,9 @@
                         <x-slot name="content">
                             <x-dropdown-link :href="route('users.show', Auth::user())">
                                 Trang cá nhân
+                            </x-dropdown-link>
+                            <x-dropdown-link :href="route('friends.index')">
+                                Bạn bè ({{ Auth::user()->friendsCount() }})
                             </x-dropdown-link>
                             <x-dropdown-link :href="route('profile.edit')">
                                 Cài đặt tài khoản
@@ -147,6 +240,26 @@
                 Sách cũ
             </x-responsive-nav-link>
             @auth
+                <x-responsive-nav-link :href="route('friends.index')" :active="request()->routeIs('friends.*')" class="flex items-center justify-between">
+                    <span class="flex items-center gap-2">
+                        <span>👥</span> Bạn bè
+                    </span>
+                    @if(Auth::user()->pendingReceivedRequestsCount() > 0)
+                        <span class="px-2 py-0.5 text-xs font-bold text-white bg-red-600 rounded-full">
+                            {{ Auth::user()->pendingReceivedRequestsCount() }}
+                        </span>
+                    @endif
+                </x-responsive-nav-link>
+                <x-responsive-nav-link :href="route('notifications.index')" :active="request()->routeIs('notifications.*')" class="flex items-center justify-between">
+                    <span class="flex items-center gap-2">
+                        <span>🔔</span> Thông báo
+                    </span>
+                    @if(Auth::user()->unreadNotifications()->count() > 0)
+                        <span class="px-2 py-0.5 text-xs font-bold text-white bg-red-600 rounded-full">
+                            {{ Auth::user()->unreadNotifications()->count() }}
+                        </span>
+                    @endif
+                </x-responsive-nav-link>
                 @if(auth()->user()->isModerator())
                     <x-responsive-nav-link :href="route('moderation')" :active="request()->routeIs('moderation')">
                         Kiểm duyệt

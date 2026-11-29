@@ -17,15 +17,80 @@
           <a href="{{ route('profile.edit') }}" class="inline-flex items-center px-3 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">
             Chỉnh sửa hồ sơ
           </a>
+        @else
+          <div class="flex items-center gap-2">
+            @if($friendshipStatus === 'friends')
+              <div class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs sm:text-sm font-bold shadow-xs">
+                <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                <span>Bạn bè</span>
+              </div>
+              <form method="POST" action="{{ route('friends.unfriend', $user) }}" onsubmit="return confirm('Bạn có chắc chắn muốn hủy kết bạn với {{ addslashes($user->name) }} không?')">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="inline-flex items-center px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 text-xs sm:text-sm font-semibold transition active:scale-95" title="Hủy kết bạn">
+                  <span>Hủy bạn</span>
+                </button>
+              </form>
+            @elseif($friendshipStatus === 'sent_pending')
+              <form method="POST" action="{{ route('friends.cancel', $user) }}">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-xs sm:text-sm font-semibold hover:bg-gray-100 dark:hover:bg-gray-700 transition active:scale-95">
+                  <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                  <span>Đã gửi lời mời · Hủy</span>
+                </button>
+              </form>
+            @elseif($friendshipStatus === 'received_pending')
+              <form method="POST" action="{{ route('friends.accept', $user) }}">
+                @csrf
+                <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs sm:text-sm font-bold hover:bg-blue-700 shadow-xs transition active:scale-95">
+                  <span>✓ Đồng ý kết bạn</span>
+                </button>
+              </form>
+              <form method="POST" action="{{ route('friends.decline', $user) }}">
+                @csrf
+                <button type="submit" class="inline-flex items-center px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 text-xs sm:text-sm font-semibold hover:bg-gray-100 dark:hover:bg-gray-800 transition active:scale-95">
+                  <span>Từ chối</span>
+                </button>
+              </form>
+            @else
+              <form method="POST" action="{{ route('friends.request', $user) }}">
+                @csrf
+                <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs sm:text-sm font-bold hover:bg-blue-700 shadow-xs transition active:scale-95">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+                  <span>Thêm bạn bè</span>
+                </button>
+              </form>
+            @endif
+
+            <button type="button"
+                    onclick="window.dispatchEvent(new CustomEvent('open-chat', { detail: { userId: {{ $user->id }}, userName: '{{ addslashes($user->name) }}' } }))"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs sm:text-sm font-semibold shadow-sm hover:from-blue-700 hover:to-indigo-700 transition active:scale-95">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+              </svg>
+              <span>Nhắn tin</span>
+            </button>
+          </div>
         @endif
       @endauth
     </div>
   </x-slot>
 
   <div class="max-w-5xl mx-auto py-8 px-4 sm:px-6 space-y-6">
-    @if(session('status') === 'profile-updated')
-      <div class="rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-700">
-        Đã lưu thông tin hồ sơ thành công.
+    @if(session('status'))
+      <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
+        {{ session('status') === 'profile-updated' ? 'Đã lưu thông tin hồ sơ thành công.' : session('status') }}
+      </div>
+    @endif
+    @if(session('info'))
+      <div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-800">
+        {{ session('info') }}
+      </div>
+    @endif
+    @if(session('error'))
+      <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">
+        {{ session('error') }}
       </div>
     @endif
 
@@ -58,7 +123,7 @@
       @endif
     </section>
     <!-- Hàng thống kê cá nhân -->
-    <div class="grid sm:grid-cols-3 gap-4">
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
       <div class="bg-white border border-gray-100 rounded-xl p-5 shadow-sm flex items-center gap-4">
         <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
           <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
@@ -94,7 +159,51 @@
           <div class="text-2xl font-bold text-gray-900">{{ number_format($acceptedAnswersCount) }}</div>
         </div>
       </div>
+
+      <div class="bg-white border border-gray-100 rounded-xl p-5 shadow-sm flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
+          <span class="text-xl">👥</span>
+        </div>
+        <div>
+          <div class="text-xs text-gray-500 font-medium">Bạn bè</div>
+          <div class="text-2xl font-bold text-gray-900">{{ number_format($friendsCount) }}</div>
+        </div>
+      </div>
     </div>
+
+    <!-- Danh sách bạn bè -->
+    <section class="bg-white border border-gray-100 rounded-xl shadow-sm p-6">
+      <div class="flex items-center justify-between gap-3 mb-4 pb-2 border-b border-gray-100">
+        <h3 class="text-base font-bold text-gray-900 flex items-center gap-2">
+          <span>👥</span>
+          <span>Bạn bè ({{ $friendsCount }})</span>
+        </h3>
+        @if(auth()->id() === $user->id)
+          <a href="{{ route('friends.index') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline">
+            Quản lý bạn bè →
+          </a>
+        @endif
+      </div>
+      @if($friends && $friends->count() > 0)
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+          @foreach($friends as $fr)
+            <div class="flex items-center gap-2.5 p-2.5 rounded-xl border border-gray-100 hover:border-blue-200 hover:bg-blue-50/30 transition">
+              <a href="{{ route('users.show', $fr) }}" class="shrink-0">
+                <x-user-avatar :user="$fr" size="w-9 h-9" text-size="text-xs" />
+              </a>
+              <div class="min-w-0 flex-1">
+                <a href="{{ route('users.show', $fr) }}" class="text-xs font-bold text-gray-900 hover:text-blue-600 truncate block">
+                  {{ $fr->name }}
+                </a>
+                <p class="text-[10px] text-gray-400 truncate">{{ $fr->class_name ?? 'Thành viên' }}</p>
+              </div>
+            </div>
+          @endforeach
+        </div>
+      @else
+        <p class="text-sm text-gray-500 py-2">Chưa có bạn bè nào được hiển thị.</p>
+      @endif
+    </section>
 
     <!-- Bài viết gần đây -->
     <section class="bg-white border border-gray-100 rounded-xl shadow-sm p-6">
@@ -131,6 +240,35 @@
         @endforelse
       </div>
     </section>
+
+    @if(auth()->id() === $user->id)
+      <section id="saved-items" class="bg-white border border-gray-100 rounded-xl shadow-sm p-6">
+        <h3 class="text-base font-bold text-gray-900 mb-4 pb-2 border-b border-gray-100">Bài đăng và câu trả lời đã lưu</h3>
+        <div class="divide-y divide-gray-100">
+          @forelse($savedItems as $savedItem)
+            @if($savedItem->question)
+              <div class="py-4">
+                <div class="mb-1 text-xs font-semibold uppercase tracking-wide text-blue-600">Bài đăng</div>
+                <a href="{{ route('questions.show', $savedItem->question) }}" class="text-sm font-semibold text-gray-900 hover:text-blue-600">
+                  {{ $savedItem->question->title }}
+                </a>
+                <p class="mt-1 text-sm text-gray-600">{{ \Illuminate\Support\Str::limit(strip_tags($savedItem->question->body), 180) }}</p>
+              </div>
+            @elseif($savedItem->answer)
+              <div class="py-4">
+                <div class="mb-1 text-xs font-semibold uppercase tracking-wide text-emerald-600">Câu trả lời</div>
+                <a href="{{ route('questions.show', $savedItem->answer->question) }}#answer-{{ $savedItem->answer->id }}" class="text-sm font-semibold text-gray-900 hover:text-blue-600">
+                  {{ $savedItem->answer->question->title }}
+                </a>
+                <p class="mt-1 text-sm text-gray-600">{{ \Illuminate\Support\Str::limit(strip_tags($savedItem->answer->body), 180) }}</p>
+              </div>
+            @endif
+          @empty
+            <p class="py-3 text-sm text-gray-500">Bạn chưa lưu bài đăng hoặc câu trả lời nào.</p>
+          @endforelse
+        </div>
+      </section>
+    @endif
 
     <section class="bg-white border border-gray-100 rounded-xl shadow-sm p-6">
       <div class="flex items-center justify-between mb-4">

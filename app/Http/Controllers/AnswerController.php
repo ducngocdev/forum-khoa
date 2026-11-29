@@ -14,6 +14,10 @@ class AnswerController extends Controller
         $d = $r->validate(['body' => 'required|string|min:10']);
         $answer = $question->answers()->create(['user_id' => $r->user()->id, 'body' => $d['body']]);
 
+        if ($question->user_id !== $r->user()->id) {
+            $question->user->notify(new \App\Notifications\NewAnswerNotification($answer, $question));
+        }
+
         if ($r->expectsJson() || $r->ajax()) {
             $answer->load('user');
             return response()->json([
@@ -44,6 +48,26 @@ class AnswerController extends Controller
 
         AcceptedAnswerService::toggle($question, $answer);
         return back();
+    }
+
+    public function update(Request $r, Answer $answer)
+    {
+        abort_unless($answer->user_id === $r->user()->id || $r->user()->isModerator(), 403);
+        abort_if($answer->is_hidden, 404);
+
+        $d = $r->validate(['body' => 'required|string|min:10']);
+        $answer->update(['body' => $d['body']]);
+
+        if ($r->expectsJson() || $r->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Đã cập nhật câu trả lời.',
+                'body' => $answer->body,
+                'rendered_body' => \Illuminate\Support\Str::markdown($answer->body, ['html_input' => 'escape', 'allow_unsafe_links' => false]),
+            ]);
+        }
+
+        return back()->with('status', 'Đã cập nhật câu trả lời thành công.');
     }
 
     public function destroy(Request $r, Answer $answer)

@@ -580,6 +580,18 @@ html[data-theme="dark"] .user-role-badge--member {
         box-shadow: 0 0 0 3px rgb(16 185 129 / 0.08);
     }
 
+    .post-card--teacher-verified {
+        border-color: #38bdf8;
+        background: linear-gradient(135deg, rgba(240, 249, 255, 0.7) 0%, rgba(255, 255, 255, 0.95) 100%);
+        box-shadow: 0 0 0 3px rgb(14 165, 233 / 0.1);
+    }
+
+    html[data-theme="dark"] .post-card--teacher-verified {
+        border-color: #0284c7;
+        background: linear-gradient(135deg, rgba(8, 47, 73, 0.4) 0%, rgba(31, 41, 55, 0.95) 100%);
+        box-shadow: 0 0 0 3px rgb(14 165, 233 / 0.15);
+    }
+
     .post-card__vote {
         display: flex;
         justify-content: center;
@@ -1659,6 +1671,7 @@ body.site-background {
 
 .question-feed-card__actions > a,
 .question-feed-card__actions > button,
+.question-feed-card__actions > form,
 .question-feed-card__vote {
     display: flex;
     flex: 1 1 0;
@@ -1679,6 +1692,112 @@ body.site-background {
     min-height: 38px;
     border-radius: 8px;
     transition: background 150ms ease, color 150ms ease;
+}
+
+.question-feed-card__actions > form > button {
+    display: flex;
+    width: 100%;
+    min-height: 38px;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 8px;
+    color: #626d7d;
+    background: transparent;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.question-feed-card__actions > form > button:hover {
+    color: #2563eb;
+    background: #f3f6fb;
+}
+
+.bookmark-button {
+    display: inline-flex;
+    min-height: 34px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 6px 12px;
+    border: 1px solid #93c5fd;
+    border-radius: 999px;
+    color: #1d4ed8;
+    background: #eff6ff;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: color 150ms ease, background 150ms ease, border-color 150ms ease;
+}
+
+.bookmark-button svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+}
+
+.bookmark-button:hover,
+.bookmark-button:focus-visible {
+    color: #1e40af;
+    border-color: #60a5fa;
+    background: #dbeafe;
+}
+
+.bookmark-button:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
+}
+
+.bookmark-button--saved {
+    color: #047857;
+    border-color: #6ee7b7;
+    background: #ecfdf5;
+}
+
+.bookmark-button--saved:hover,
+.bookmark-button--saved:focus-visible {
+    color: #065f46;
+    border-color: #34d399;
+    background: #d1fae5;
+}
+
+.question-feed-card__actions > form > .bookmark-button {
+    width: 100%;
+    min-height: 38px;
+    padding-right: 6px;
+    padding-left: 6px;
+}
+
+html[data-theme="dark"] .bookmark-button,
+html[data-theme="dark"] .question-feed-card__actions > form > .bookmark-button {
+    color: #bfdbfe;
+    border-color: #3b82f6;
+    background: #1e3a8a;
+}
+
+html[data-theme="dark"] .bookmark-button:hover,
+html[data-theme="dark"] .bookmark-button:focus-visible,
+html[data-theme="dark"] .question-feed-card__actions > form > .bookmark-button:hover,
+html[data-theme="dark"] .question-feed-card__actions > form > .bookmark-button:focus-visible {
+    color: #f8fafc;
+    border-color: #60a5fa;
+    background: #1d4ed8;
+}
+
+html[data-theme="dark"] .bookmark-button--saved,
+html[data-theme="dark"] .question-feed-card__actions > form > .bookmark-button--saved {
+    color: #a7f3d0;
+    border-color: #059669;
+    background: #064e3b;
+}
+
+html[data-theme="dark"] .bookmark-button--saved:hover,
+html[data-theme="dark"] .bookmark-button--saved:focus-visible {
+    color: #ecfdf5;
+    border-color: #34d399;
+    background: #065f46;
 }
 
 .question-feed-card__actions > a:hover,
@@ -2451,6 +2570,18 @@ html[data-theme="dark"] .icp__login-hint {
     transform: translateX(0);
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .site-content > main,
+    .reveal,
+    .reveal-left,
+    .reveal-right {
+        animation: none !important;
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+}
+
 /* ---------- 3. Stagger delay cho danh sách ---------- */
 .stagger-item:nth-child(1)  { transition-delay:  40ms; }
 .stagger-item:nth-child(2)  { transition-delay:  90ms; }
@@ -2874,7 +3005,7 @@ html {
    ============================================================ */
 .back-to-top {
     position: fixed;
-    bottom: 24px;
+    bottom: 155px;
     right: 24px;
     width: 44px;
     height: 44px;
@@ -3058,4 +3189,114 @@ html[data-theme="dark"] .back-to-top:hover {
 html[data-theme="dark"] .stat-card:hover {
     border-color: rgba(99, 102, 241, 0.4);
     box-shadow: 0 16px 36px -8px rgba(0, 0, 0, 0.45);
+}
+
+/* ============================================================
+   22. CODE BLOCK & SYNTAX HIGHLIGHTING (Khối code & Tô màu cú pháp)
+   ============================================================ */
+.code-block-wrapper {
+    position: relative;
+    margin: 1.25rem 0;
+    border-radius: 0.75rem;
+    overflow: hidden;
+    background-color: #282c34;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.28);
+}
+
+.code-block-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.45rem 0.85rem;
+    background-color: #21252b;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    user-select: none;
+}
+
+.code-lang-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.75rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 700;
+    color: #98c379;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.code-copy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.22rem 0.55rem;
+    border-radius: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #abb2bf;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: all 0.15s ease;
+    cursor: pointer;
+}
+
+.code-copy-btn:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.25);
+}
+
+.code-copy-btn.is-copied {
+    border-color: rgba(52, 211, 153, 0.5);
+    background-color: rgba(16, 185, 129, 0.15);
+}
+
+.post-content pre {
+    margin: 0 !important;
+    padding: 1rem 1.15rem !important;
+    background-color: #282c34 !important;
+    border-radius: 0 !important;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.65;
+}
+
+.post-content pre code.hljs {
+    padding: 0 !important;
+    background: transparent !important;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
+}
+
+/* Inline code styling */
+.post-content :not(pre) > code {
+    display: inline-block;
+    padding: 0.15rem 0.45rem;
+    margin: 0 0.15rem;
+    font-size: 0.86em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-weight: 600;
+    color: #be123c;
+    background-color: #fce7f3;
+    border-radius: 0.375rem;
+    border: 1px solid #fbcfe8;
+}
+
+html[data-theme="dark"] .post-content :not(pre) > code {
+    color: #fda4af;
+    background-color: rgba(131, 24, 67, 0.35);
+    border-color: rgba(190, 24, 93, 0.4);
+}
+
+.post-action--edit {
+    color: #4b5563;
+}
+.post-action--edit:hover {
+    color: #2563eb;
+}
+html[data-theme="dark"] .post-action--edit {
+    color: #9ca3af;
+}
+html[data-theme="dark"] .post-action--edit:hover {
+    color: #60a5fa;
 }

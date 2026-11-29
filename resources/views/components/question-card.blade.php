@@ -1,24 +1,62 @@
 @props(['question'])
 
-<article class="question-feed-card"
+@php
+    $canSeeAuthor = auth()->check() && (auth()->id() === $question->user_id || auth()->user()->isModerator() || auth()->user()->isTeacher());
+@endphp
+
+<article class="question-feed-card {{ $question->is_pinned ? 'question-feed-card--pinned ring-1 ring-amber-300/70 dark:ring-amber-500/40 bg-amber-50/15' : '' }}"
          data-card-id="{{ $question->id }}"
          data-comments-url="{{ route('questions.comments-panel', $question) }}"
          data-post-url="{{ route('questions.show', $question) }}">
     <header class="question-feed-card__header">
-        <x-user-avatar :user="$question->user" size="w-11 h-11" text-size="text-sm" />
-        <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-1.5">
-                <a href="{{ route('users.show', $question->user) }}" class="question-feed-card__author">{{ $question->user->name }}</a>
-                <x-user-role-badge :user="$question->user" />
+        @if($question->is_anonymous && !$canSeeAuthor)
+            <span class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-500 dark:text-gray-400 font-bold text-sm shrink-0" title="Sinh viên ẩn danh">
+                ?
+            </span>
+            <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="question-feed-card__author text-gray-600 dark:text-gray-300">Sinh viên ẩn danh</span>
+                    <span class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">Ẩn danh</span>
+                    @if($question->is_pinned)
+                        <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                            📌 Đã ghim
+                        </span>
+                    @endif
+                </div>
+                <div class="question-feed-card__meta">
+                    <span>{{ $question->created_at->diffForHumans() }}</span>
+                    @if($question->subject)
+                        <span aria-hidden="true">·</span>
+                        <a href="{{ route('questions.index', ['subject' => $question->subject->id]) }}">{{ $question->subject->code }}</a>
+                    @endif
+                </div>
             </div>
-            <div class="question-feed-card__meta">
-                <span>{{ $question->created_at->diffForHumans() }}</span>
-                @if($question->subject)
-                    <span aria-hidden="true">·</span>
-                    <a href="{{ route('questions.index', ['subject' => $question->subject->id]) }}">{{ $question->subject->code }}</a>
-                @endif
+        @else
+            <x-user-avatar :user="$question->user" size="w-11 h-11" text-size="text-sm" />
+            <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <a href="{{ route('users.show', $question->user) }}" class="question-feed-card__author">{{ $question->user->name }}</a>
+                    @if($question->is_anonymous)
+                        <span class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300" title="Bài viết được đăng ẩn danh với sinh viên khác">
+                            Đăng ẩn danh
+                        </span>
+                    @endif
+                    <x-user-role-badge :user="$question->user" />
+                    @if($question->is_pinned)
+                        <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                            📌 Đã ghim
+                        </span>
+                    @endif
+                </div>
+                <div class="question-feed-card__meta">
+                    <span>{{ $question->created_at->diffForHumans() }}</span>
+                    @if($question->subject)
+                        <span aria-hidden="true">·</span>
+                        <a href="{{ route('questions.index', ['subject' => $question->subject->id]) }}">{{ $question->subject->code }}</a>
+                    @endif
+                </div>
             </div>
-        </div>
+        @endif
         <span class="question-feed-card__status {{ $question->post_type === 'share' ? 'is-share' : ($question->accepted_answer_id ? 'is-answered' : '') }}">
             @if($question->post_type === 'share')
                 <span>✨ Chia sẻ</span>
@@ -74,6 +112,7 @@
     </div>
 
     <footer class="question-feed-card__actions">
+        <x-bookmark-button :model="$question" type="question" :is-saved="(bool) ($question->is_saved ?? false)" />
         <div class="question-feed-card__vote">
             @include('forum.actions', [
                 'type' => 'question',

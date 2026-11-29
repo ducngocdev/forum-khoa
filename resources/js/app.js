@@ -1,6 +1,8 @@
 import './bootstrap';
 import './animations';
 import { initInlineComments } from './inline-comments';
+import hljs from 'highlight.js/lib/common';
+import 'highlight.js/styles/atom-one-dark.css';
 
 import Alpine from 'alpinejs';
 
@@ -479,3 +481,109 @@ document.addEventListener('keydown', (event) => {
         closeImageViewer();
     }
 });
+
+/* ============================================================
+   SYNTAX HIGHLIGHTING & CODE COPY BAR
+   ============================================================ */
+export function initCodeHighlighting(root = document) {
+    const codeBlocks = root.querySelectorAll('.post-content pre code, .comment-body pre code, pre code');
+    codeBlocks.forEach((codeBlock) => {
+        if (codeBlock.dataset.highlighted) return;
+
+        hljs.highlightElement(codeBlock);
+        codeBlock.dataset.highlighted = 'true';
+
+        const pre = codeBlock.parentElement;
+        if (!pre || pre.parentElement?.classList.contains('code-block-wrapper')) return;
+
+        const langClass = Array.from(codeBlock.classList).find(c => c.startsWith('language-'));
+        let langName = langClass ? langClass.replace('language-', '').trim() : '';
+        if (!langName) {
+            const detectedClass = Array.from(codeBlock.classList).find(c => c !== 'hljs' && !c.startsWith('language-'));
+            langName = detectedClass || 'CODE';
+        }
+        langName = langName.toUpperCase();
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'code-block-wrapper';
+
+        const header = document.createElement('div');
+        header.className = 'code-block-header';
+
+        const badge = document.createElement('div');
+        badge.className = 'code-lang-badge';
+        badge.innerHTML = `
+            <svg class="w-3.5 h-3.5 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="16 18 22 12 16 6"></polyline>
+                <polyline points="8 6 2 12 8 18"></polyline>
+            </svg>
+            <span>${langName}</span>
+        `;
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'code-copy-btn';
+        copyBtn.innerHTML = `
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span>Sao chép</span>
+        `;
+
+        copyBtn.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(codeBlock.innerText);
+                copyBtn.classList.add('is-copied');
+                copyBtn.innerHTML = `
+                    <svg class="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                        <polyline points="20 6 9 17 4 12"></polyline>
+                    </svg>
+                    <span class="text-emerald-400 font-semibold">Đã chép!</span>
+                `;
+                setTimeout(() => {
+                    copyBtn.classList.remove('is-copied');
+                    copyBtn.innerHTML = `
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                        <span>Sao chép</span>
+                    `;
+                }, 2000);
+            } catch (err) {
+                console.error('Không thể chép code', err);
+            }
+        });
+
+        header.appendChild(badge);
+        header.appendChild(copyBtn);
+
+        pre.parentNode.insertBefore(wrapper, pre);
+        wrapper.appendChild(header);
+        wrapper.appendChild(pre);
+    });
+}
+
+window.initCodeHighlighting = initCodeHighlighting;
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => initCodeHighlighting());
+} else {
+    initCodeHighlighting();
+}
+
+// Observe dynamically added nodes (like inline comments or ajax answers)
+const observer = new MutationObserver((mutations) => {
+    let shouldRun = false;
+    for (const m of mutations) {
+        if (m.addedNodes.length > 0) {
+            shouldRun = true;
+            break;
+        }
+    }
+    if (shouldRun) {
+        initCodeHighlighting();
+    }
+});
+observer.observe(document.body, { childList: true, subtree: true });

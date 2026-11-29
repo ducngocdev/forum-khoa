@@ -12,4 +12,5 @@ class Answer extends Model
     public function comments() { return $this->morphMany(Comment::class, 'commentable'); }
     public function votes() { return $this->morphMany(Vote::class, 'votable'); }
     public function reports() { return $this->morphMany(Report::class, 'reportable'); }
+    public function bookmarks() { return $this->hasMany(Bookmark::class); }
 }

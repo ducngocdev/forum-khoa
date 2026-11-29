@@ -62,13 +62,8 @@
 
           <div class="grid gap-4 sm:grid-cols-2">
             <div>
-              <label for="question-subject" class="question-field-label">Môn học <span class="font-normal text-gray-400">(không bắt buộc)</span></label>
-              <select id="question-subject" name="subject_id" class="question-field">
-                <option value="">Chưa chọn môn học</option>
-                @foreach($subjects as $subject)
-                  <option value="{{ $subject->id }}" @selected(old('subject_id') == $subject->id)>{{ $subject->code }} · {{ $subject->name }}</option>
-                @endforeach
-              </select>
+              <label class="question-field-label">Môn học <span class="font-normal text-gray-400">(không bắt buộc)</span></label>
+              <x-subject-picker name="subject_id" :selected="old('subject_id')" :grouped-subjects="$groupedSubjects ?? collect()" :subjects="$subjects ?? collect()" />
             </div>
             <div>
               <label for="question-tags" class="question-field-label">Thẻ chủ đề</label>
@@ -81,6 +76,20 @@
             <label for="question-body" class="question-field-label">Nội dung chi tiết</label>
             <textarea id="question-body" name="body" rows="9" required minlength="20" placeholder="Mô tả chi tiết nội dung, bối cảnh hoặc điều bạn muốn mọi người cùng trao đổi. (hỗ trợ Markdown và khối mã ```)" class="question-field question-field--body">{{ old('body') }}</textarea>
             <p class="mt-1.5 text-xs text-gray-500">Tối thiểu 20 ký tự. Không chia sẻ thông tin cá nhân nhạy cảm.</p>
+          </div>
+
+          <div class="rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/50 p-4">
+            <label class="flex items-start gap-3 cursor-pointer">
+              <input type="checkbox" name="is_anonymous" value="1" @checked(old('is_anonymous')) class="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+              <div>
+                <span class="text-sm font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                  <span>🎭</span> Đăng bài ẩn danh
+                </span>
+                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  Tên và thông tin của bạn sẽ được ẩn thành "Sinh viên ẩn danh" đối với các bạn học khác. Giảng viên và Ban quản trị vẫn có thể xem danh tính để đảm bảo chuẩn mực cộng đồng.
+                </p>
+              </div>
+            </label>
           </div>
 
           <div>

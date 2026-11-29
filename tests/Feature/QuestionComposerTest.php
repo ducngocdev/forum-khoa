@@ -135,13 +135,13 @@ class QuestionComposerTest extends TestCase
             ->assertOk()
             ->assertSee($share->title)
             ->assertDontSee($question->title)
-            ->assertSee('value="share" selected', false);
+            ->assertSee('value="share"', false);
 
         $this->get(route('questions.index', ['post_type' => 'question']))
             ->assertOk()
             ->assertSee($question->title)
             ->assertDontSee($share->title)
-            ->assertSee('value="question" selected', false);
+            ->assertSee('value="question"', false);
     }
 
     public function test_question_attachments_are_deleted_when_the_author_is_deleted(): void

@@ -9,7 +9,11 @@ class CommentController extends Controller
     public function store(Request $r)
     {
         $d = $r->validate(['type' => 'required|in:question,answer', 'id' => 'required|integer', 'body' => 'required|string|min:3|max:1000']);
-        $comment = Forum::resolve($d['type'], $d['id'])->comments()->create(['user_id' => $r->user()->id, 'body' => $d['body']]);
+        $target = Forum::resolve($d['type'], $d['id']);
+        $comment = $target->comments()->create(['user_id' => $r->user()->id, 'body' => $d['body']]);
+        if ($target->user_id !== $r->user()->id) {
+            $target->user->notify(new \App\Notifications\NewCommentNotification($comment, $target));
+        }
 
         if ($r->expectsJson() || $r->ajax()) {
             $comment->load('user');

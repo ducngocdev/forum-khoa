@@ -37,6 +37,7 @@ Công nghệ: Laravel 12, MySQL (full-text search), Blade, Tailwind CSS.
 - Báo cáo vi phạm, kiểm duyệt nội dung
 - Thống kê câu hỏi theo môn, người đóng góp nổi bật (dùng SQL view)
 - Hồ sơ cá nhân có ảnh đại diện, vai trò/học vị, lớp, năm học, giới thiệu và lịch sử hoạt động
+- Lưu bài đăng và câu trả lời để xem lại trong trang cá nhân
 - Chợ sách cũ để thành viên đăng bán hoặc cho tặng, tìm kiếm và lọc theo hình thức; ảnh sách tùy chọn (JPG, PNG, GIF, WEBP, tối đa 5MB)
 
 ## Quy tắc dữ liệu

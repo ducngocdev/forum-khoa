@@ -27,6 +27,9 @@ class HomeController extends Controller
                 'votes as no_votes_count' => fn ($votes) => $votes->where('value', -1),
             ])
             ->where('is_hidden', false)
+            ->when(auth()->check(), fn ($query) => $query->withExists([
+                'bookmarks as is_saved' => fn ($bookmarks) => $bookmarks->where('user_id', auth()->id()),
+            ]))
             ->latest()
             ->limit(6)
             ->get();

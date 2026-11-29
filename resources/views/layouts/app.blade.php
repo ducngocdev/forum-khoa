@@ -43,6 +43,14 @@
         <div class="site-content flex-1 flex flex-col">
             @include('layouts.navigation')
 
+            @if(session('bookmark-message'))
+                <div class="mx-auto mt-4 w-full max-w-7xl px-4 sm:px-6 lg:px-8" role="status">
+                    <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                        {{ session('bookmark-message') }}
+                    </div>
+                </div>
+            @endif
+
             <!-- Page Heading -->
             @isset($header)
                 <header @class([
@@ -129,5 +137,8 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"/>
             </svg>
         </button>
+
+        <!-- 2 Bong bóng nổi góc dưới phải: 1 Thông báo & 1 Nhắn tin riêng -->
+        <x-floating-chat-bubbles />
     </body>
 </html>

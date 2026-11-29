@@ -28,6 +28,7 @@ class AcceptedAnswerService
             if ($answer->user_id !== $asker->id) {
                 ReputationService::give($answer->user, 15, 'accepted', $answer);
                 ReputationService::give($asker, 2, 'accept', $answer);
+                $answer->user->notify(new \App\Notifications\AcceptedAnswerNotification($answer, $question));
             }
         });
     }

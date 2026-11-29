@@ -111,7 +111,43 @@
                     @endif
 
                     {{-- Nhóm: Môn học --}}
-                    @if($subjects->isNotEmpty())
+                    @if(isset($groupedSubjects) && $groupedSubjects->isNotEmpty())
+                    <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden mb-2" x-data="{ searchSubject: '' }">
+                        <div class="px-3 py-2 bg-gray-50 border-b border-gray-100 flex items-center justify-between">
+                            <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Môn học</span>
+                            @if(request('subject'))
+                                <a href="{{ route('questions.index', request()->except('subject', 'page')) }}"
+                                   class="text-[10px] text-blue-500 hover:underline">Bỏ chọn</a>
+                            @endif
+                        </div>
+                        <div class="p-2 border-b border-gray-100">
+                            <input type="text" x-model="searchSubject" placeholder="Tìm mã hoặc tên môn..."
+                                   class="w-full text-xs rounded-lg border border-gray-200 px-2 py-1.5 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                        </div>
+                        <div class="p-1.5 space-y-2 max-h-60 overflow-y-auto">
+                            @foreach($groupedSubjects as $category => $items)
+                                <div>
+                                    <div class="text-[10px] font-bold text-gray-400 uppercase tracking-wider px-2 py-1">{{ $category }}</div>
+                                    <div class="space-y-0.5">
+                                        @foreach($items as $sub)
+                                            <label x-show="!searchSubject || '{{ strtolower($sub->code . ' ' . $sub->name) }}'.includes(searchSubject.toLowerCase())"
+                                                   class="flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg cursor-pointer text-xs transition-colors {{ request('subject') == $sub->id ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-gray-600 hover:bg-gray-50' }}">
+                                                <div class="flex items-center gap-2 min-w-0">
+                                                    <input type="radio" name="subject" value="{{ $sub->id }}"
+                                                           @checked(request('subject') == $sub->id)
+                                                           onchange="this.form.submit()"
+                                                           class="accent-blue-600 w-3 h-3 shrink-0">
+                                                    <span class="font-mono text-[11px] font-medium text-gray-700">{{ $sub->code }}</span>
+                                                </div>
+                                                <span class="text-[10px] text-gray-400 truncate max-w-[120px]" title="{{ $sub->name }}">{{ $sub->name }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                    @elseif($subjects->isNotEmpty())
                     <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden mb-2">
                         <div class="px-3 py-2 bg-gray-50 border-b border-gray-100 flex items-center justify-between">
                             <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Môn học</span>
@@ -127,7 +163,7 @@
                                            @checked(request('subject') == $sub->id)
                                            onchange="this.form.submit()"
                                            class="accent-blue-600 w-3 h-3 shrink-0">
-                                    <span class="truncate">{{ $sub->code }}</span>
+                                    <span class="truncate">{{ $sub->code }} · {{ $sub->name }}</span>
                                 </label>
                             @endforeach
                         </div>
