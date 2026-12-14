@@ -93,7 +93,7 @@
 
             {{-- Form gửi câu trả lời nhanh --}}
             @auth
-                <form class="icp__form icp__form--answer" data-icp-answer-form
+                <form class="icp__form icp__form--answer" data-icp-answer-form novalidate
                       action="{{ route('answers.store', $question) }}" method="POST">
                     @csrf
                     <div class="icp__answer-form-wrap">
@@ -150,7 +150,7 @@
 
         {{-- Form gửi bình luận nhanh --}}
         @auth
-            <form class="icp__form" data-icp-form
+            <form class="icp__form" data-icp-form novalidate
                   action="{{ route('comments.store') }}" method="POST">
                 @csrf
                 <input type="hidden" name="type" value="question">

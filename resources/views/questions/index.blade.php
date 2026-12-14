@@ -38,14 +38,24 @@
                     </div>
 
                     {{-- Ô tìm kiếm --}}
-                    <div class="relative mb-3">
-                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                            </svg>
+                    <div class="flex items-center gap-1 mb-3">
+                        <div class="relative min-w-0 flex-1">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                </svg>
+                            </div>
+                            <input id="question-search" type="search" name="q" value="{{ request('q') }}"
+                                   autocomplete="off" enterkeyhint="search" aria-label="Tìm kiếm câu hỏi"
+                                   placeholder="Tìm kiếm..."
+                                   class="w-full pl-8 pr-2 py-2 text-xs bg-white border border-gray-200 rounded-lg focus:ring-1 focus:ring-blue-500 focus:border-blue-500 shadow-sm">
                         </div>
-                        <input name="q" value="{{ request('q') }}" placeholder="Tìm kiếm..."
-                               class="w-full pl-8 pr-3 py-2 text-xs bg-white border border-gray-200 rounded-lg focus:ring-1 focus:ring-blue-500 focus:border-blue-500 shadow-sm">
+                        <button id="question-search-submit" type="submit" aria-label="Tìm kiếm" title="Tìm kiếm"
+                                class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-700 transition-colors hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">
+                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 21-4.35-4.35m1.35-5.65a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"/>
+                            </svg>
+                        </button>
                     </div>
 
                     {{-- Nhóm: Sắp xếp --}}
@@ -190,6 +200,16 @@
 
             {{-- ===== NỘI DUNG CHÍNH ===== --}}
             <div class="flex-1 min-w-0 space-y-5">
+                @if($errors->any())
+                    <div role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                        {{ $errors->first() }}
+                    </div>
+                @endif
+                @if(session('status'))
+                    <div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+                        {{ session('status') }}
+                    </div>
+                @endif
 
                 {{-- Thanh tìm kiếm nhanh trên mobile --}}
                 <div class="lg:hidden bg-white rounded-xl border border-gray-100 shadow-sm p-3">
@@ -203,7 +223,9 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                                 </svg>
                             </div>
-                            <input name="q" value="{{ request('q') }}" placeholder="Tìm kiếm bài viết..."
+                            <input id="question-search-mobile" type="search" name="q" value="{{ request('q') }}"
+                                   autocomplete="off" enterkeyhint="search" aria-label="Tìm kiếm bài viết"
+                                   placeholder="Tìm kiếm bài viết..."
                                    class="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
                         </div>
                         <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors shadow-sm shrink-0">

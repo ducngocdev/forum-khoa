@@ -2,10 +2,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\{Question, Subject, Tag};
+use App\Services\AcceptedAnswerService;
+use App\Support\{Forum, QuestionSimilarity};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
@@ -19,22 +22,47 @@ class QuestionController extends Controller
         $q = Question::with(['user', 'subject', 'tags', 'media'])->withCount([
             'answers',
             'comments',
-            'votes as yes_votes_count' => fn ($votes) => $votes->where('value', 1),
-            'votes as no_votes_count' => fn ($votes) => $votes->where('value', -1),
         ])->where('is_hidden', false);
         if ($r->user()) {
-            $q->withExists(['bookmarks as is_saved' => fn ($bookmarks) => $bookmarks->where('user_id', $r->user()->id)]);
+            $q->with(['votes' => fn ($votes) => $votes->where('user_id', $r->user()->id)])
+                ->withExists(['bookmarks as is_saved' => fn ($bookmarks) => $bookmarks->where('user_id', $r->user()->id)]);
         }
         if ($r->filled('post_type') && in_array($r->post_type, ['question', 'share'], true)) {
             $q->where('post_type', $r->post_type);
         }
         if ($s = trim((string) $r->q)) {
+            $keywords = QuestionSimilarity::extractKeywords($s);
+            $dVariant = str_replace(['d', 'D'], ['đ', 'Đ'], $s);
+
             if ($q->getModel()->getConnection()->getDriverName() === 'mysql') {
-                $q->orderByDesc('is_pinned')->whereRaw(self::FT, [$s])->orderByRaw(self::FT . ' DESC', [$s]);
+                $q->where(function ($query) use ($s, $dVariant, $keywords) {
+                    $query->whereRaw(self::FT, [$s])
+                        ->orWhere('title', 'like', '%' . $s . '%')
+                        ->orWhere('body', 'like', '%' . $s . '%');
+
+                    if ($dVariant !== $s) {
+                        $query->orWhere('title', 'like', '%' . $dVariant . '%')
+                            ->orWhere('body', 'like', '%' . $dVariant . '%');
+                    }
+
+                    foreach ($keywords as $keyword) {
+                        $query->orWhere('title', 'like', '%' . $keyword . '%')
+                            ->orWhere('body', 'like', '%' . $keyword . '%');
+                    }
+                })
+                    ->orderByDesc('is_pinned')
+                    ->orderByRaw('CASE WHEN title LIKE ? THEN 1 ELSE 0 END DESC', ['%' . $s . '%'])
+                    ->orderByRaw(self::FT . ' DESC', [$s])
+                    ->latest();
             } else {
-                $term = '%' . $s . '%';
+                $matchedIds = Question::where('is_hidden', false)
+                    ->get(['id', 'title', 'body'])
+                    ->filter(fn (Question $item) => QuestionSimilarity::matchesSearchText($s, $item->title, $item->body))
+                    ->pluck('id')
+                    ->all();
+
                 $q->orderByDesc('is_pinned')
-                    ->where(fn ($query) => $query->where('title', 'like', $term)->orWhere('body', 'like', $term))
+                    ->whereIn('id', $matchedIds ?: [0])
                     ->latest();
             }
         }
@@ -55,12 +83,7 @@ class QuestionController extends Controller
             'groupedSubjects' => Subject::groupedByCategory(),
             'tags' => Tag::orderBy('name')->get(),
             'popularTags' => Tag::withCount('questions')->orderByDesc('questions_count')->limit(10)->get(),
-            'topUsers' => \Illuminate\Support\Facades\DB::table('v_top_contributors')
-                ->leftJoin('users as contributor', 'contributor.id', '=', 'v_top_contributors.id')
-                ->select('v_top_contributors.*', 'contributor.avatar_path')
-                ->orderByDesc('v_top_contributors.reputation')
-                ->limit(5)
-                ->get(),
+            'topUsers' => Forum::topContributors(5),
         ]);
     }
 
@@ -76,12 +99,18 @@ class QuestionController extends Controller
     {
         $d = $r->validate([
             'post_type' => 'sometimes|in:question,share',
-            'title' => 'required|string|min:10|max:200', 'body' => 'required|string|min:20',
+            'title' => 'required|string', 'body' => 'required|string',
             'subject_id' => 'nullable|exists:subjects,id', 'tags' => 'nullable|string|max:200',
             'is_anonymous' => 'nullable|boolean',
             'attachments' => 'nullable|array|max:6',
             'attachments.*' => 'file|mimes:jpg,jpeg,png,gif,webp,mp4,webm,mov|max:51200',
         ]);
+
+        if (Forum::hasRecentDuplicate(Question::query(), $r->user()->id, 'title', $d['title'])) {
+            throw ValidationException::withMessages([
+                'title' => 'Bạn vừa đăng bài viết có tiêu đề này trong ít phút qua, vui lòng tránh đăng trùng lặp.',
+            ]);
+        }
 
         $attachments = $r->file('attachments', []);
         foreach ($attachments as $file) {
@@ -103,9 +132,7 @@ class QuestionController extends Controller
                     'body' => $d['body'],
                     'is_anonymous' => $r->boolean('is_anonymous'),
                 ]);
-                $ids = collect(explode(',', $d['tags'] ?? ''))->map(fn ($t) => trim($t))->filter()->unique()->take(5)
-                    ->map(fn ($name) => Tag::firstOrCreate(['slug' => Str::slug($name)], ['name' => $name])->id);
-                $question->tags()->sync($ids);
+                $this->syncTags($question, $d['tags'] ?? '');
 
                 foreach ($attachments as $file) {
                     $path = $file->store('questions/' . $question->id, 'public');
@@ -149,25 +176,24 @@ class QuestionController extends Controller
 
         $d = $r->validate([
             'post_type' => 'sometimes|in:question,share',
-            'title' => 'required|string|min:10|max:200',
-            'body' => 'required|string|min:20',
+            'title' => 'required|string',
+            'body' => 'required|string',
             'subject_id' => 'nullable|exists:subjects,id',
             'tags' => 'nullable|string|max:200',
             'is_anonymous' => 'nullable|boolean',
             'attachments' => 'nullable|array|max:6',
             'attachments.*' => 'file|mimes:jpg,jpeg,png,gif,webp,mp4,webm,mov|max:51200',
             'remove_media_ids' => 'nullable|array',
-            'remove_media_ids.*' => 'integer|exists:question_media,id',
+            'remove_media_ids.*' => [
+                'integer',
+                'distinct',
+                Rule::exists('question_media', 'id')->where(
+                    fn ($query) => $query->where('question_id', $question->id)
+                ),
+            ],
         ]);
 
         $newAttachments = $r->file('attachments', []);
-        $currentMediaCount = $question->media()->count();
-        $removeCount = count($d['remove_media_ids'] ?? []);
-        if (($currentMediaCount - $removeCount + count($newAttachments)) > 6) {
-            throw ValidationException::withMessages([
-                'attachments' => 'Tổng số tệp đính kèm không được vượt quá 6 tệp.',
-            ]);
-        }
 
         foreach ($newAttachments as $file) {
             if (str_starts_with((string) $file->getMimeType(), 'image/') && $file->getSize() > 5 * 1024 * 1024) {
@@ -178,9 +204,27 @@ class QuestionController extends Controller
         }
 
         $storedPaths = [];
+        $removedPaths = [];
         try {
-            DB::transaction(function () use ($r, $d, $newAttachments, $question, &$storedPaths) {
-                $question->update([
+            DB::transaction(function () use ($r, $d, $newAttachments, $question, &$storedPaths, &$removedPaths) {
+                $lockedQuestion = Question::query()->lockForUpdate()->findOrFail($question->id);
+                $removeMediaIds = $d['remove_media_ids'] ?? [];
+                $currentMediaCount = $lockedQuestion->media()->count();
+                $removeCount = $lockedQuestion->media()->whereIn('id', $removeMediaIds)->count();
+
+                if ($removeCount !== count($removeMediaIds)) {
+                    throw ValidationException::withMessages([
+                        'remove_media_ids' => 'Một hoặc nhiều tệp không còn thuộc bài viết này.',
+                    ]);
+                }
+
+                if (($currentMediaCount - $removeCount + count($newAttachments)) > 6) {
+                    throw ValidationException::withMessages([
+                        'attachments' => 'Tổng số tệp đính kèm không được vượt quá 6 tệp.',
+                    ]);
+                }
+
+                $lockedQuestion->update([
                     'subject_id' => !empty($d['subject_id']) ? $d['subject_id'] : null,
                     'post_type' => $d['post_type'] ?? $question->post_type,
                     'title' => $d['title'],
@@ -189,27 +233,25 @@ class QuestionController extends Controller
                 ]);
 
                 // Xoá các tệp đính kèm được chọn
-                if (!empty($d['remove_media_ids'])) {
-                    $mediaToRemove = $question->media()->whereIn('id', $d['remove_media_ids'])->get();
+                if ($removeMediaIds) {
+                    $mediaToRemove = $lockedQuestion->media()->whereIn('id', $removeMediaIds)->get();
                     foreach ($mediaToRemove as $media) {
-                        Storage::disk('public')->delete($media->path);
+                        $removedPaths[] = $media->path;
                         $media->delete();
                     }
                 }
 
                 // Cập nhật thẻ
-                $ids = collect(explode(',', $d['tags'] ?? ''))->map(fn ($t) => trim($t))->filter()->unique()->take(5)
-                    ->map(fn ($name) => Tag::firstOrCreate(['slug' => Str::slug($name)], ['name' => $name])->id);
-                $question->tags()->sync($ids);
+                $this->syncTags($lockedQuestion, $d['tags'] ?? '');
 
                 // Thêm tệp đính kèm mới
                 foreach ($newAttachments as $file) {
-                    $path = $file->store('questions/' . $question->id, 'public');
+                    $path = $file->store('questions/' . $lockedQuestion->id, 'public');
                     if ($path === false) {
                         throw new RuntimeException('Không thể lưu tệp đính kèm.');
                     }
                     $storedPaths[] = $path;
-                    $question->media()->create([
+                    $lockedQuestion->media()->create([
                         'path' => $path,
                         'mime_type' => $file->getMimeType(),
                     ]);
@@ -220,13 +262,19 @@ class QuestionController extends Controller
             throw $exception;
         }
 
+        Storage::disk('public')->delete($removedPaths);
+
         return redirect()->route('questions.show', $question)->with('status', 'Đã cập nhật bài viết thành công.');
     }
 
     public function show(Question $question)
     {
         abort_if($question->is_hidden, 404);
-        $question->increment('view_count');
+        $viewKey = 'viewed_question_' . $question->id;
+        if (! session()->has($viewKey)) {
+            $question->increment('view_count');
+            session()->put($viewKey, true);
+        }
         $question->load(['user', 'subject', 'tags', 'media']);
         if (auth()->check()) {
             $question->setAttribute('is_saved', $question->bookmarks()->where('user_id', auth()->id())->exists());
@@ -236,10 +284,12 @@ class QuestionController extends Controller
                 'bookmarks as is_saved' => fn ($bookmarks) => $bookmarks->where('user_id', auth()->id()),
             ]))
             ->orderByRaw('CASE WHEN id = ? THEN 1 ELSE 0 END DESC', [$question->accepted_answer_id ?? 0])
-            ->orderByDesc('score')->get();
+            ->orderByDesc('score')
+            ->paginate(20)
+            ->withQueryString();
         $visible = fn ($c) => $c->where('is_hidden', false)->with('user');
         $question->load(['comments' => $visible]);
-        $answers->load(['comments' => $visible]);
+        $answers->getCollection()->load(['comments' => $visible]);
         return view('questions.show', compact('question', 'answers'));
     }
 
@@ -262,9 +312,34 @@ class QuestionController extends Controller
 
     public function destroy(Request $r, Question $question)
     {
-        abort_unless($question->user_id === $r->user()->id, 403);
-        $question->update(['is_hidden' => true]);
+        abort_unless($question->user_id === $r->user()->id || $r->user()->isModerator(), 403);
+        DB::transaction(function () use ($question) {
+            if ($question->acceptedAnswer) {
+                AcceptedAnswerService::clearForAnswer($question->acceptedAnswer, false);
+            }
+            $question->update(['is_hidden' => true]);
+        });
         return redirect()->route('questions.index')->with('status', 'Đã thu hồi bài viết.');
+    }
+
+    private function syncTags(Question $question, ?string $rawTags): void
+    {
+        $ids = collect(explode(',', (string) $rawTags))
+            ->map(fn ($tag) => trim($tag))
+            ->filter()
+            ->map(function (string $name) {
+                $slugSource = preg_replace(['/\+\+/u', '/#/u', '/&/u'], ['pp', 'sharp', ' and '], mb_strtolower($name, 'UTF-8'));
+                $slug = Str::slug((string) $slugSource);
+
+                return $slug !== '' ? ['slug' => $slug, 'name' => $name] : null;
+            })
+            ->filter()
+            ->unique('slug')
+            ->take(5)
+            ->map(fn (array $tag) => Tag::firstOrCreate(['slug' => $tag['slug']], ['name' => $tag['name']])->id)
+            ->values();
+
+        $question->tags()->sync($ids);
     }
 
     public function togglePin(Request $r, Question $question)
@@ -285,15 +360,33 @@ class QuestionController extends Controller
     public function similar(Request $r)
     {
         $t = trim((string) $r->query('title', ''));
-        if (mb_strlen($t) < 4) return response()->json([]);
+        if (mb_strlen($t) < 4) {
+            return response()->json([]);
+        }
+
+        $keywords = QuestionSimilarity::extractKeywords($t);
+        if ($keywords === []) {
+            return response()->json([]);
+        }
+
         $query = Question::where('is_hidden', false);
         if (Question::query()->getModel()->getConnection()->getDriverName() === 'mysql') {
-            $query->whereRaw(self::FT, [$t]);
+            $query->where(function ($q) use ($keywords, $t) {
+                foreach ($keywords as $keyword) {
+                    $q->orWhere('title', 'like', '%' . $keyword . '%');
+                }
+                $q->orWhereRaw(self::FT, [$t]);
+            })->orderByRaw(self::FT . ' DESC', [$t]);
+            $candidates = $query->limit(40)->get(['id', 'title']);
         } else {
-            $term = '%' . $t . '%';
-            $query->where(fn ($q) => $q->where('title', 'like', $term)->orWhere('body', 'like', $term));
+            $candidates = $query->latest()->limit(200)->get(['id', 'title']);
         }
-        $rows = $query->limit(5)->get(['id', 'title']);
-        return response()->json($rows->map(fn ($q) => ['title' => $q->title, 'url' => route('questions.show', $q)]));
+
+        $rows = QuestionSimilarity::rank($t, $candidates, 5);
+
+        return response()->json($rows->map(fn ($q) => [
+            'title' => $q->title,
+            'url' => route('questions.show', $q),
+        ]));
     }
 }

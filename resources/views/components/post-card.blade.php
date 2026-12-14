@@ -3,7 +3,7 @@
 @php
     $isQuestion = $type === 'question';
     $isAccepted = !$isQuestion && $question?->accepted_answer_id === $model->id;
-    $isTeacherAnswer = !$isQuestion && ($model->user?->role === 'teacher' || in_array(mb_strtolower((string)$model->user?->academic_title), ['giảng viên', 'giáo viên'], true));
+    $isTeacherAnswer = !$isQuestion && $model->user?->role === 'teacher';
 @endphp
 
 <article id="{{ $type === 'answer' ? 'answer-' . $model->id : 'question-' . $model->id }}" x-data="{ isEditing: false }" class="post-card {{ $isAccepted ? 'post-card--accepted' : '' }} {{ $isTeacherAnswer ? 'post-card--teacher-verified' : '' }}">
@@ -123,27 +123,40 @@
                     <form method="POST" action="{{ $isQuestion ? route('questions.destroy', $model) : route('answers.destroy', $model) }}" onsubmit="return confirm('Bạn có chắc muốn thu hồi nội dung này?')">
                         @csrf
                         @method('DELETE')
-                        <button class="post-action post-action--danger">Thu hồi</button>
+                        <button class="post-action post-action--danger">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 7h16m-10 4v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3"/>
+                            </svg>
+                            <span>Thu hồi</span>
+                        </button>
+                    </form>
+                @endif
+                @if($type === 'answer' && auth()->id() === $question?->user_id)
+                    <form method="POST" action="{{ route('answers.accept', $model) }}" class="post-action-form">
+                        @csrf
+                        <button class="post-action post-action--accept {{ $isAccepted ? 'post-action--success' : '' }}"
+                                title="{{ $isAccepted ? 'Bỏ đánh dấu câu trả lời này là đáp án đúng' : 'Chỉ bạn mới thấy nút này. Đánh dấu câu trả lời này là đáp án đúng cho câu hỏi của bạn.' }}"
+                                aria-label="{{ $isAccepted ? 'Bỏ chọn đáp án đúng' : 'Chọn câu trả lời này làm đáp án đúng' }}">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="m5 12 4 4L19 6"/>
+                            </svg>
+                            <span>{{ $isAccepted ? 'Đã chọn đáp án' : 'Chọn đáp án đúng' }}</span>
+                        </button>
                     </form>
                 @endif
                 @if($type === 'answer')
-                    <a href="#answer-form" class="post-action">Trả lời</a>
+                    <a href="#answer-form" class="post-action">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 10h8m-8 4h5m-8 6 3.2-3H17a4 4 0 004-4V7a4 4 0 00-4-4H7a4 4 0 00-4 4v10a3 3 0 002 3z"/>
+                        </svg>
+                        <span>Trả lời</span>
+                    </a>
                 @endif
                 @include('forum.actions', [
                     'type' => $type,
                     'model' => $model,
-                    'voteOnly' => false,
-                    'reportOnly' => $isQuestion,
-                    'usefulnessOnly' => $isQuestion && $model->post_type === 'share',
+                    'reportOnly' => true,
                 ])
-                @if($type === 'answer' && auth()->id() === $question?->user_id)
-                    <form method="POST" action="{{ route('answers.accept', $model) }}">
-                        @csrf
-                        <button class="post-action {{ $isAccepted ? 'post-action--success' : '' }}">
-                            {{ $isAccepted ? 'Bỏ chấp nhận' : 'Chấp nhận đáp án' }}
-                        </button>
-                    </form>
-                @endif
             </div>
         </div>
 

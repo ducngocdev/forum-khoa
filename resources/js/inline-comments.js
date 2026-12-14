@@ -119,15 +119,10 @@ export function initInlineComments() {
         if (!form) return;
 
         event.preventDefault();
+        clearInlineError(form);
 
         const input = form.querySelector('input[name="body"]');
         const sendBtn = form.querySelector('button[type="submit"]');
-        const bodyText = input ? input.value.trim() : '';
-
-        if (!bodyText || bodyText.length < 3) {
-            alert('Nội dung bình luận phải có ít nhất 3 ký tự.');
-            return;
-        }
 
         const card = form.closest('.question-feed-card');
         const panel = form.closest('[data-inline-comments-panel]');
@@ -151,8 +146,7 @@ export function initInlineComments() {
             });
 
             if (!response.ok) {
-                const errData = await response.json().catch(() => ({}));
-                throw new Error(errData.message || 'Không thể gửi bình luận.');
+                throw new Error(await extractServerError(response, 'Không thể gửi bình luận.'));
             }
 
             const data = await response.json();
@@ -161,7 +155,7 @@ export function initInlineComments() {
                 if (emptyNotice) emptyNotice.remove();
 
                 const avatarHtml = data.comment.avatar_url
-                    ? `<img src="${data.comment.avatar_url}" alt="${escapeHtml(data.comment.user_name)}" loading="lazy">`
+                    ? `<img src="${escapeHtml(data.comment.avatar_url)}" alt="${escapeHtml(data.comment.user_name)}" loading="lazy">`
                     : `<span>${escapeHtml(data.comment.avatar_letter)}</span>`;
 
                 const commentEl = document.createElement('div');
@@ -174,7 +168,7 @@ export function initInlineComments() {
                     <div class="icp__comment-body">
                         <div class="icp__comment-bubble">
                             <div class="icp__comment-head">
-                                <a href="${data.comment.user_url}" class="icp__comment-author">${escapeHtml(data.comment.user_name)}</a>
+                                <a href="${escapeHtml(data.comment.user_url)}" class="icp__comment-author">${escapeHtml(data.comment.user_name)}</a>
                                 <span class="icp__comment-time">Vừa xong</span>
                             </div>
                             <p class="icp__comment-text">${escapeHtml(data.comment.body)}</p>
@@ -188,12 +182,14 @@ export function initInlineComments() {
                 }
 
                 updateCommentCounts(card, panel);
-                input.value = '';
-                input.focus();
+                if (input) {
+                    input.value = '';
+                    input.focus();
+                }
             }
         } catch (error) {
             console.error(error);
-            alert(error.message || 'Có lỗi xảy ra khi gửi bình luận.');
+            showInlineError(form, error.message || 'Có lỗi xảy ra khi gửi bình luận.');
         } finally {
             if (sendBtn) {
                 sendBtn.disabled = false;
@@ -208,15 +204,10 @@ export function initInlineComments() {
         if (!form) return;
 
         event.preventDefault();
+        clearInlineError(form);
 
         const textarea = form.querySelector('textarea[name="body"]');
         const sendBtn = form.querySelector('button[type="submit"]');
-        const bodyText = textarea ? textarea.value.trim() : '';
-
-        if (!bodyText || bodyText.length < 10) {
-            alert('Câu trả lời cần tối thiểu 10 ký tự.');
-            return;
-        }
 
         const card = form.closest('.question-feed-card');
         const panel = form.closest('[data-inline-comments-panel]');
@@ -240,8 +231,7 @@ export function initInlineComments() {
             });
 
             if (!response.ok) {
-                const errData = await response.json().catch(() => ({}));
-                throw new Error(errData.message || 'Không thể gửi câu trả lời.');
+                throw new Error(await extractServerError(response, 'Không thể gửi câu trả lời.'));
             }
 
             const data = await response.json();
@@ -250,7 +240,7 @@ export function initInlineComments() {
                 if (emptyNotice) emptyNotice.remove();
 
                 const avatarHtml = data.answer.avatar_url
-                    ? `<img src="${data.answer.avatar_url}" alt="${escapeHtml(data.answer.user_name)}" loading="lazy">`
+                    ? `<img src="${escapeHtml(data.answer.avatar_url)}" alt="${escapeHtml(data.answer.user_name)}" loading="lazy">`
                     : `<span>${escapeHtml(data.answer.avatar_letter)}</span>`;
 
                 const answerEl = document.createElement('div');
@@ -265,7 +255,7 @@ export function initInlineComments() {
                     </div>
                     <div class="icp__answer-main">
                         <div class="icp__answer-head">
-                            <a href="${data.answer.user_url}" class="icp__comment-author">${escapeHtml(data.answer.user_name)}</a>
+                            <a href="${escapeHtml(data.answer.user_url)}" class="icp__comment-author">${escapeHtml(data.answer.user_name)}</a>
                             <span class="icp__comment-time">Vừa xong</span>
                         </div>
                         <div class="icp__answer-body">
@@ -280,11 +270,11 @@ export function initInlineComments() {
                 }
 
                 updateAnswerCounts(card, panel);
-                textarea.value = '';
+                if (textarea) textarea.value = '';
             }
         } catch (error) {
             console.error(error);
-            alert(error.message || 'Có lỗi xảy ra khi gửi câu trả lời.');
+            showInlineError(form, error.message || 'Có lỗi xảy ra khi gửi câu trả lời.');
         } finally {
             if (sendBtn) {
                 sendBtn.disabled = false;
@@ -292,6 +282,33 @@ export function initInlineComments() {
             }
         }
     });
+}
+
+async function extractServerError(response, fallback) {
+    const errData = await response.json().catch(() => ({}));
+    if (errData.errors) {
+        const firstField = Object.values(errData.errors)[0];
+        if (Array.isArray(firstField) && firstField[0]) {
+            return firstField[0];
+        }
+    }
+    return errData.message || fallback;
+}
+
+function showInlineError(form, message) {
+    let errorEl = form.querySelector('[data-icp-error]');
+    if (!errorEl) {
+        errorEl = document.createElement('p');
+        errorEl.setAttribute('data-icp-error', '');
+        errorEl.setAttribute('role', 'alert');
+        errorEl.className = 'mt-1.5 text-xs font-medium text-red-600 dark:text-red-400';
+        form.appendChild(errorEl);
+    }
+    errorEl.textContent = message;
+}
+
+function clearInlineError(form) {
+    form.querySelector('[data-icp-error]')?.remove();
 }
 
 function switchTab(panel, tabName) {

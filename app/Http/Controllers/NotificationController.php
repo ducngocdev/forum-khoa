@@ -40,7 +40,7 @@ class NotificationController extends Controller
     {
         $user = $r->user();
         $unreadCount = $user->unreadNotifications()->count();
-        $latest = $user->notifications()->take(6)->get()->map(function ($n) {
+        $latest = $user->unreadNotifications()->take(10)->get()->map(function ($n) {
             return [
                 'id' => $n->id,
                 'data' => $n->data,

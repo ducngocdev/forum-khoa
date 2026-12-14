@@ -6,6 +6,7 @@ use App\Models\Answer;
 use App\Models\Question;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Blade;
 use Tests\TestCase;
 
 class TeacherAndQuestionEnhancementTest extends TestCase
@@ -72,6 +73,39 @@ class TeacherAndQuestionEnhancementTest extends TestCase
         $this->assertFalse($question->fresh()->is_pinned);
     }
 
+    public function test_student_cannot_gain_teacher_permissions_by_editing_academic_title(): void
+    {
+        $author = User::factory()->create(['name' => 'Nguyễn Văn Ẩn']);
+        $student = User::factory()->create([
+            'role' => 'student',
+            'academic_title' => 'Giảng viên',
+        ]);
+        $question = Question::create([
+            'user_id' => $author->id,
+            'title' => 'Câu hỏi ẩn danh cần bảo vệ thông tin người hỏi',
+            'body' => 'Nội dung chi tiết hợp lệ cho bài viết ẩn danh này.',
+            'is_anonymous' => true,
+        ]);
+        Answer::create([
+            'question_id' => $question->id,
+            'user_id' => $student->id,
+            'body' => 'Câu trả lời từ tài khoản sinh viên tự khai chức danh.',
+        ]);
+
+        $this->assertFalse($student->isTeacher());
+        $this->assertFalse($student->canPinPost());
+
+        $this->actingAs($student)
+            ->post(route('questions.pin', $question))
+            ->assertForbidden();
+
+        $this->get(route('questions.show', $question))
+            ->assertOk()
+            ->assertSee('Sinh viên ẩn danh')
+            ->assertDontSee('Nguyễn Văn Ẩn')
+            ->assertDontSee('Giải đáp từ Giảng viên');
+    }
+
     public function test_pinned_questions_appear_at_the_top_of_index(): void
     {
         $user = User::factory()->create();
@@ -110,6 +144,7 @@ class TeacherAndQuestionEnhancementTest extends TestCase
         $author = User::factory()->create(['name' => 'Nguyễn Văn Ẩn']);
         $otherStudent = User::factory()->create(['name' => 'Trần Thị Bạn Học', 'role' => 'student']);
         $teacher = User::factory()->create(['name' => 'Thầy Giáo Viên', 'role' => 'teacher']);
+        $bannedTeacher = User::factory()->create(['role' => 'teacher', 'is_banned' => true]);
 
         // Author creates an anonymous question
         $createResponse = $this->actingAs($author)->post(route('questions.store'), [
@@ -135,6 +170,15 @@ class TeacherAndQuestionEnhancementTest extends TestCase
         $teacherResponse->assertOk();
         $teacherResponse->assertSee('Nguyễn Văn Ẩn');
         $teacherResponse->assertSee('Đăng ẩn danh');
+
+        $bannedTeacherResponse = $this->actingAs($bannedTeacher)->get(route('questions.show', $question));
+        $bannedTeacherResponse->assertOk();
+        $bannedTeacherResponse->assertDontSee('Nguyễn Văn Ẩn');
+        $questionCard = Blade::render('<x-question-card :question="$question" />', compact('question'));
+        $this->assertStringNotContainsString('Nguyễn Văn Ẩn', $questionCard);
+        $this->get(route('users.show', $author))
+            ->assertOk()
+            ->assertDontSee('Em muốn hỏi về con trỏ trong ngôn ngữ lập trình C++');
 
         // Author themselves can see their identity with "Đăng ẩn danh"
         $authorResponse = $this->actingAs($author)->get(route('questions.show', $question));

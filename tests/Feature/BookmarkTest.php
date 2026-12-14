@@ -38,6 +38,32 @@ class BookmarkTest extends TestCase
         $this->assertDatabaseMissing('bookmarks', ['user_id' => $reader->id, 'question_id' => $question->id]);
     }
 
+    public function test_ajax_bookmark_requests_return_the_updated_saved_state(): void
+    {
+        $author = User::factory()->create();
+        $reader = User::factory()->create();
+        $question = $this->createQuestion($author, 'A question saved without reloading');
+
+        $this->actingAs($reader)
+            ->postJson(route('bookmarks.questions.store', $question))
+            ->assertOk()
+            ->assertExactJson(['saved' => true, 'message' => 'Đã lưu bài đăng.']);
+
+        $this->assertDatabaseHas('bookmarks', [
+            'user_id' => $reader->id,
+            'question_id' => $question->id,
+        ]);
+
+        $this->deleteJson(route('bookmarks.questions.destroy', $question))
+            ->assertOk()
+            ->assertExactJson(['saved' => false, 'message' => 'Đã bỏ lưu bài đăng.']);
+
+        $this->assertDatabaseMissing('bookmarks', [
+            'user_id' => $reader->id,
+            'question_id' => $question->id,
+        ]);
+    }
+
     public function test_a_user_can_save_and_remove_an_answer_from_their_profile(): void
     {
         $author = User::factory()->create();

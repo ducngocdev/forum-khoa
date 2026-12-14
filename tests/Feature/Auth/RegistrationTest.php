@@ -28,4 +28,13 @@ class RegistrationTest extends TestCase
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
     }
+
+    public function test_registration_is_rate_limited(): void
+    {
+        for ($attempt = 0; $attempt < 6; $attempt++) {
+            $this->postJson('/register', [])->assertUnprocessable();
+        }
+
+        $this->postJson('/register', [])->assertTooManyRequests();
+    }
 }

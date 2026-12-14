@@ -1,0 +1,46 @@
+<?php
+
+return [
+    'array' => ':attribute phải là một danh sách hợp lệ.',
+    'boolean' => ':attribute phải là đúng hoặc sai.',
+    'email' => ':attribute phải là một địa chỉ email hợp lệ.',
+    'exists' => ':attribute đã chọn không hợp lệ.',
+    'file' => ':attribute phải là một tệp hợp lệ.',
+    'image' => ':attribute phải là một tệp hình ảnh.',
+    'in' => 'Giá trị của :attribute không hợp lệ.',
+    'integer' => ':attribute phải là số nguyên.',
+    'max' => [
+        'array' => ':attribute không được vượt quá :max mục.',
+        'file' => ':attribute không được lớn hơn :max KB.',
+        'numeric' => ':attribute không được lớn hơn :max.',
+        'string' => ':attribute không được vượt quá :max ký tự.',
+    ],
+    'mimes' => ':attribute phải có định dạng: :values.',
+    'min' => [
+        'array' => ':attribute phải có ít nhất :min mục.',
+        'file' => ':attribute phải có dung lượng tối thiểu :min KB.',
+        'numeric' => ':attribute phải tối thiểu là :min.',
+        'string' => ':attribute phải có ít nhất :min ký tự.',
+    ],
+    'required' => ':attribute không được để trống.',
+    'string' => ':attribute phải là chuỗi ký tự hợp lệ.',
+    'unique' => ':attribute đã tồn tại trong hệ thống.',
+
+    'attributes' => [
+        'title' => 'Tiêu đề bài viết',
+        'body' => 'Nội dung chi tiết',
+        'post_type' => 'Loại bài viết',
+        'subject_id' => 'Môn học',
+        'tags' => 'Thẻ chủ đề',
+        'attachments' => 'Tệp đính kèm',
+        'attachments.*' => 'Tệp đính kèm',
+        'author' => 'Tác giả',
+        'condition' => 'Tình trạng sách',
+        'price' => 'Giá sách',
+        'type' => 'Hình thức',
+        'description' => 'Mô tả',
+        'contact' => 'Thông tin liên hệ',
+        'image' => 'Ảnh sách',
+        'reason' => 'Lý do báo cáo',
+    ],
+];

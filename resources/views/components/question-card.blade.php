@@ -1,7 +1,7 @@
 @props(['question'])
 
 @php
-    $canSeeAuthor = auth()->check() && (auth()->id() === $question->user_id || auth()->user()->isModerator() || auth()->user()->isTeacher());
+    $canSeeAuthor = $question->canViewAuthor(auth()->user());
 @endphp
 
 <article class="question-feed-card {{ $question->is_pinned ? 'question-feed-card--pinned ring-1 ring-amber-300/70 dark:ring-amber-500/40 bg-amber-50/15' : '' }}"
@@ -102,11 +102,10 @@
     @endif
 
     <div class="question-feed-card__stats">
+        <span>{{ $question->score }} phiếu</span>
         @if($question->post_type === 'share')
-            <span>Yes {{ $question->yes_votes_count ?? 0 }} · No {{ $question->no_votes_count ?? 0 }}</span>
             <span>{{ $question->comments_count ?? 0 }} bình luận · {{ $question->view_count }} lượt xem</span>
         @else
-            <span>{{ $question->score }} phiếu</span>
             <span>{{ $question->answers_count }} câu trả lời · {{ $question->view_count }} lượt xem</span>
         @endif
     </div>
@@ -118,7 +117,6 @@
                 'type' => 'question',
                 'model' => $question,
                 'voteOnly' => true,
-                'usefulnessOnly' => $question->post_type === 'share',
             ])
         </div>
 

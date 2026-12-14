@@ -32,6 +32,45 @@ class AccountManagementTest extends TestCase
             ->assertDontSee('Locked Member');
     }
 
+    public function test_admin_role_is_locked_in_the_ui_and_cannot_be_changed(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $otherAdmin = User::factory()->create(['name' => 'Protected Admin', 'role' => 'admin']);
+        $member = User::factory()->create(['name' => 'Editable Member', 'role' => 'student']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertSee('Vai trò đã khóa')
+            ->assertSee(route('admin.users.role', $member), false)
+            ->assertDontSee(route('admin.users.role', $otherAdmin), false);
+
+        $this->patch(route('admin.users.role', $otherAdmin), ['role' => 'student'])
+            ->assertSessionHasErrors('account');
+
+        $this->assertSame('admin', $otherAdmin->refresh()->role);
+    }
+
+    public function test_unassigned_accounts_have_a_blank_role_until_an_admin_assigns_one(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $member = User::factory()->create(['role' => 'student', 'role_assigned' => false]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.users.index'))
+            ->assertOk()
+            ->assertSee('<option value="" selected>Chưa gán</option>', false);
+
+        $this->patch(route('admin.users.role', $member), ['role' => 'teacher'])
+            ->assertRedirect();
+        $this->assertSame('teacher', $member->refresh()->role);
+        $this->assertTrue($member->role_assigned);
+
+        $this->patch(route('admin.users.role', $member), ['role' => ''])
+            ->assertRedirect();
+        $this->assertFalse($member->refresh()->role_assigned);
+    }
+
     public function test_administrator_can_lock_and_unlock_an_account(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

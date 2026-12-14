@@ -4,6 +4,9 @@
     $avatarUrl = $user?->avatar_path ? asset('storage/' . ltrim($user->avatar_path, '/')) : null;
     $initial = mb_substr($user?->name ?? 'U', 0, 1);
     $role = data_get($user, 'role');
+    if ($role === 'student' && !data_get($user, 'role_assigned', false)) {
+        $role = null;
+    }
     $academicTitle = mb_strtolower(trim((string) data_get($user, 'academic_title')));
     $frameClass = match (true) {
         $role === 'admin' => 'user-avatar--admin',

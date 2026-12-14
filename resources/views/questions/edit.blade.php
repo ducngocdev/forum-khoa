@@ -21,7 +21,7 @@
           </div>
         @endif
 
-        <form method="POST" action="{{ route('questions.update', $question) }}" enctype="multipart/form-data" class="question-composer space-y-5">
+        <form method="POST" action="{{ route('questions.update', $question) }}" enctype="multipart/form-data" novalidate class="question-composer space-y-5">
           @csrf
           @method('PUT')
 
@@ -58,7 +58,8 @@
 
           <div>
             <label for="question-title" class="question-field-label">Tiêu đề bài viết</label>
-            <input id="question-title" name="title" value="{{ old('title', $question->title) }}" required minlength="10" maxlength="200" placeholder="Ví dụ: Cách khắc phục lỗi kết nối MySQL trong Laravel?" class="question-field question-field--title">
+            <input id="question-title" name="title" value="{{ old('title', $question->title) }}" required placeholder="Ví dụ: Cách khắc phục lỗi kết nối MySQL trong Laravel?" class="question-field question-field--title">
+            <x-input-error :messages="$errors->get('title')" class="mt-2" />
           </div>
 
           <div class="grid gap-4 sm:grid-cols-2">
@@ -75,8 +76,9 @@
 
           <div>
             <label for="question-body" class="question-field-label">Nội dung chi tiết</label>
-            <textarea id="question-body" name="body" rows="11" required minlength="20" placeholder="Mô tả chi tiết nội dung (hỗ trợ Markdown và khối mã ```)" class="question-field question-field--body">{{ old('body', $question->body) }}</textarea>
-            <p class="mt-1.5 text-xs text-gray-500">Tối thiểu 20 ký tự. Hỗ trợ đầy đủ cú pháp Markdown và khối mã nguồn.</p>
+            <textarea id="question-body" name="body" rows="11" required placeholder="Mô tả chi tiết nội dung (hỗ trợ Markdown và khối mã ```)" class="question-field question-field--body">{{ old('body', $question->body) }}</textarea>
+            <x-input-error :messages="$errors->get('body')" class="mt-2" />
+            <p class="mt-1.5 text-xs text-gray-500">Hỗ trợ đầy đủ cú pháp Markdown và khối mã nguồn.</p>
           </div>
 
           <div class="rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/50 p-4">

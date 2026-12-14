@@ -3,15 +3,23 @@ namespace App\Http\Controllers;
 
 use App\Models\{Answer, Question};
 use App\Services\AcceptedAnswerService;
+use App\Support\Forum;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AnswerController extends Controller
 {
     public function store(Request $r, Question $question)
     {
-        abort_if($question->is_hidden, 404);
+        abort_if(Forum::isHiddenContent($question), 404);
         $d = $r->validate(['body' => 'required|string|min:10']);
+
+        if (Forum::hasRecentDuplicate($question->answers(), $r->user()->id, 'body', $d['body'])) {
+            throw ValidationException::withMessages([
+                'body' => 'Bạn vừa gửi câu trả lời giống hệt nội dung này, vui lòng tránh gửi trùng lặp.',
+            ]);
+        }
+
         $answer = $question->answers()->create(['user_id' => $r->user()->id, 'body' => $d['body']]);
 
         if ($question->user_id !== $r->user()->id) {
@@ -44,7 +52,7 @@ class AnswerController extends Controller
     {
         $question = $answer->question;
         abort_unless($question->user_id === $r->user()->id, 403);
-        abort_if($question->is_hidden || $answer->is_hidden, 404);
+        abort_if(Forum::isHiddenContent($answer), 404);
 
         AcceptedAnswerService::toggle($question, $answer);
         return back();
@@ -53,7 +61,7 @@ class AnswerController extends Controller
     public function update(Request $r, Answer $answer)
     {
         abort_unless($answer->user_id === $r->user()->id || $r->user()->isModerator(), 403);
-        abort_if($answer->is_hidden, 404);
+        abort_if(Forum::isHiddenContent($answer), 404);
 
         $d = $r->validate(['body' => 'required|string|min:10']);
         $answer->update(['body' => $d['body']]);
@@ -72,11 +80,10 @@ class AnswerController extends Controller
 
     public function destroy(Request $r, Answer $answer)
     {
-        abort_unless($answer->user_id === $r->user()->id, 403);
-        DB::transaction(function () use ($answer) {
-            AcceptedAnswerService::clearForAnswer($answer);
-            $answer->update(['is_hidden' => true]);
-        });
+        abort_unless($answer->user_id === $r->user()->id || $r->user()->isModerator(), 403);
+        abort_if(Forum::isHiddenContent($answer), 404);
+        AcceptedAnswerService::clearForAnswer($answer);
+        $answer->update(['is_hidden' => true]);
         return back()->with('status', 'Đã thu hồi câu trả lời.');
     }
 }

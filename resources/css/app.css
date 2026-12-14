@@ -424,6 +424,18 @@ html[data-theme="dark"] .vote-button {
     background-color: #273449;
 }
 
+html[data-theme="dark"] .vote-button.is-active-up {
+    color: #60a5fa;
+    border-color: #2563eb;
+    background-color: rgb(37 99 235 / .22);
+}
+
+html[data-theme="dark"] .vote-button.is-active-down {
+    color: #f87171;
+    border-color: #dc2626;
+    background-color: rgb(220 38 38 / .22);
+}
+
 html[data-theme="dark"] .question-feed-card__actions {
     border-color: #374151;
 }
@@ -644,18 +656,27 @@ html[data-theme="dark"] .user-role-badge--member {
     }
 
     .vote-button:hover,
-    .vote-button:focus-visible {
+    .vote-button:focus-visible,
+    .vote-button.is-active-up {
         color: #2563eb;
         border-color: #93c5fd;
         background: #eff6ff;
         outline: none;
     }
 
+    .vote-button.is-active-down {
+        color: #dc2626;
+        border-color: #fca5a5;
+        background: #fef2f2;
+        outline: none;
+    }
+
     .vote-button svg {
-        width: 16px;
-        height: 16px;
+        width: 20px;
+        height: 20px;
         stroke-width: 2;
     }
+
 
     .vote-score {
         min-width: 32px;
@@ -723,22 +744,100 @@ html[data-theme="dark"] .user-role-badge--member {
         align-items: center;
         justify-content: space-between;
         gap: 10px;
-        margin-top: 12px;
-        padding-top: 10px;
-        border-top: 1px solid #e5e7eb;
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px solid #e8edf4;
     }
 
-    .post-footer__actions,
-    .usefulness__form {
+    .post-footer__actions {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
-        gap: 8px;
+        gap: 6px;
+        width: 100%;
+        padding: 7px;
+        background: #f8fafc;
+        border: 1px solid #e7edf5;
+        border-radius: 14px;
+    }
+
+    .post-footer__actions .post-action,
+    .post-footer__actions .report-action > summary {
+        display: inline-flex;
+        min-height: 34px;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 0 10px;
+        color: #6b7280;
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: 9px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+    }
+
+    .post-footer__actions .post-action:hover,
+    .post-footer__actions .report-action > summary:hover {
+        color: #2563eb;
+        background: #fff;
+        border-color: #dbeafe;
+    }
+
+    .post-footer__actions .post-action:active {
+        transform: scale(.97);
+    }
+
+    .post-footer__actions .post-action svg {
+        width: 15px;
+        height: 15px;
+        flex: 0 0 auto;
+    }
+
+    .post-footer__actions .post-action-form {
+        margin: 0;
+    }
+
+    .post-footer__actions .post-action--accept {
+        color: #047857;
+        background: #ecfdf5;
+        border-color: #bbf7d0;
+    }
+
+    .post-footer__actions .post-action--accept:hover,
+    .post-footer__actions .post-action--accept.post-action--success {
+        color: #047857;
+        background: #d1fae5;
+        border-color: #86efac;
+    }
+
+    .post-action--success {
+        color: #047857;
+    }
+
+    .post-footer__actions .post-action--danger {
+        color: #b91c1c;
+    }
+
+    .post-footer__actions .post-action--danger:hover {
+        color: #b91c1c;
+        background: #fef2f2;
+        border-color: #fecaca;
+    }
+
+    .post-footer__actions .report-action > summary {
+        list-style: none;
+    }
+
+    .post-footer__actions .report-action > summary::-webkit-details-marker {
+        display: none;
     }
 
     .post-action,
     .report-action summary,
-    .reviewers summary,
     .add-comment-link {
         color: #6b7280;
         font-size: 13px;
@@ -747,91 +846,65 @@ html[data-theme="dark"] .user-role-badge--member {
 
     .post-action:hover,
     .report-action summary:hover,
-    .reviewers summary:hover,
     .add-comment-link:hover {
         color: #2563eb;
     }
 
-    .post-action--success {
-        color: #047857;
+    .add-comment-link {
+        text-decoration: none;
     }
 
-    .post-action--danger {
-        color: #b91c1c;
+    html[data-theme="dark"] .post-footer {
+        border-color: #374151;
     }
 
-    .usefulness {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
+    html[data-theme="dark"] .post-footer__actions {
+        background: #111827;
+        border-color: #374151;
     }
 
-    .usefulness__label {
-        color: #6b7280;
-        font-size: 13px;
+    html[data-theme="dark"] .post-footer__actions .post-action:hover,
+    html[data-theme="dark"] .post-footer__actions .report-action > summary:hover {
+        color: #93c5fd;
+        background: #1f2937;
+        border-color: #374151;
     }
 
-    .usefulness__button {
-        min-height: 32px;
-        padding: 5px 9px;
-        border: 1px solid #e5e7eb;
-        font-size: 12px;
-        transition: 150ms ease;
+    html[data-theme="dark"] .post-footer__actions .post-action--accept,
+    html[data-theme="dark"] .post-footer__actions .post-action--accept.post-action--success {
+        color: #6ee7b7;
+        background: rgb(6 78 59 / .3);
+        border-color: #065f46;
     }
 
-    .usefulness__button:first-child {
-        border-radius: 8px 0 0 8px;
+    html[data-theme="dark"] .post-footer__actions .post-action--danger {
+        color: #fca5a5;
     }
 
-    .usefulness__button:last-child {
-        margin-left: -9px;
-        border-left: 0;
-        border-radius: 0 8px 8px 0;
-    }
-
-    .usefulness__button--yes:hover:not(:disabled) {
-        color: #047857;
-        background: #ecfdf5;
-    }
-
-    .usefulness__button--no:hover:not(:disabled) {
-        color: #b91c1c;
-        background: #fef2f2;
-    }
-
-    .usefulness__button:disabled {
-        cursor: not-allowed;
-        opacity: .5;
-    }
-
-    .reviewers {
-        position: relative;
-    }
-
-    .reviewers__panel {
-        position: absolute;
-        z-index: 10;
-        right: 0;
-        width: 250px;
-        margin-top: 8px;
-        padding: 10px;
-        color: #4b5563;
-        background: #fff;
-        border: 1px solid #e5e7eb;
-        border-radius: 8px;
-        box-shadow: 0 8px 24px rgb(17 24 39 / .1);
-        font-size: 12px;
-        line-height: 1.6;
-    }
-
-    .reviewers__panel a {
-        color: #2563eb;
+    html[data-theme="dark"] .post-footer__actions .post-action--danger:hover {
+        color: #fecaca;
+        background: rgb(127 29 29 / .25);
+        border-color: #7f1d1d;
     }
 
     .report-action form {
         display: flex;
         gap: 6px;
         margin-top: 8px;
+    }
+
+    @media (max-width: 640px) {
+        .post-footer__actions {
+            gap: 4px;
+            padding: 5px;
+        }
+
+        .post-footer__actions .post-action,
+        .post-footer__actions .report-action > summary {
+            min-height: 32px;
+            padding: 0 8px;
+            font-size: 12px;
+        }
     }
 
     .report-action input,
@@ -930,10 +1003,6 @@ html[data-theme="dark"] .user-role-badge--member {
         gap: 8px;
     }
 
-    .comment-item__meta .usefulness__label {
-        display: none;
-    }
-
     .comment-item__meta .post-action {
         font-size: 12px;
     }
@@ -980,11 +1049,6 @@ html[data-theme="dark"] .user-role-badge--member {
     .post-footer {
         align-items: flex-start;
         flex-direction: column-reverse;
-    }
-
-    .reviewers__panel {
-        left: 0;
-        right: auto;
     }
 }
 
@@ -1432,10 +1496,12 @@ html.writing-cursor-active [contenteditable] {
 
 .question-media-grid__image,
 .question-media-grid__video {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 100%;
     min-width: 0;
-    max-height: 440px;
+    max-height: 460px;
     overflow: hidden;
     background: #eef1f5;
 }
@@ -1447,8 +1513,9 @@ html.writing-cursor-active [contenteditable] {
 .question-media-grid__image img {
     display: block;
     width: 100%;
-    max-height: 440px;
-    object-fit: cover;
+    height: auto;
+    max-height: 460px;
+    object-fit: contain;
     transition: transform 250ms ease;
 }
 
@@ -1610,7 +1677,6 @@ body.site-background {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 4px;
-    max-height: 430px;
     margin: 14px -20px 0;
     overflow: hidden;
     background: #edf0f4;
@@ -1618,13 +1684,17 @@ body.site-background {
 
 .question-feed-card__media > a,
 .question-feed-card__media > video {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     min-width: 0;
     max-height: 430px;
     overflow: hidden;
+    background: #edf0f4;
 }
 
-.question-feed-card__media > a:first-child:nth-last-child(1) {
+.question-feed-card__media > a:first-child:nth-last-child(1),
+.question-feed-card__media > video:first-child:nth-last-child(1) {
     grid-column: 1 / -1;
 }
 
@@ -1632,9 +1702,17 @@ body.site-background {
 .question-feed-card__media video {
     display: block;
     width: 100%;
-    height: 100%;
+    height: auto;
     max-height: 430px;
-    object-fit: cover;
+    object-fit: contain;
+}
+
+html[data-theme="dark"] .question-media-grid__image,
+html[data-theme="dark"] .question-media-grid__video,
+html[data-theme="dark"] .question-feed-card__media,
+html[data-theme="dark"] .question-feed-card__media > a,
+html[data-theme="dark"] .question-feed-card__media > video {
+    background: #0f172a;
 }
 
 .question-feed-card__more-media {
@@ -2451,6 +2529,23 @@ html[data-theme="dark"] .icp__login-hint {
     background: #f5f6f8;
     border-color: transparent;
     border-radius: 50%;
+}
+
+.question-feed-card__vote .vote-button svg {
+    width: 20px;
+    height: 20px;
+}
+
+.question-feed-card__vote .vote-button.is-active-up {
+    color: #2563eb;
+    background: #dbeafe;
+    border-color: #93c5fd;
+}
+
+.question-feed-card__vote .vote-button.is-active-down {
+    color: #dc2626;
+    background: #fee2e2;
+    border-color: #fca5a5;
 }
 
 .question-feed-card__vote .vote-score {

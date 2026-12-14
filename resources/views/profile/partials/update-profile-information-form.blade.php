@@ -83,11 +83,14 @@
             </div>
 
             <div>
-                    <x-input-label for="academic_title" value="Vai trò / học vị" />
+                    <x-input-label for="academic_title" value="Học vị / chức danh tự khai" />
                     <select id="academic_title" name="academic_title" onchange="document.getElementById('class_name').required = this.value === 'Sinh viên'" class="mt-1 block w-full border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm">
-                        @foreach(['' => 'Chọn vai trò / học vị', 'Sinh viên' => 'Sinh viên', 'Giáo viên' => 'Giáo viên', 'Thạc sĩ' => 'Thạc sĩ', 'Tiến sĩ' => 'Tiến sĩ', 'Khác' => 'Khác'] as $value => $label)
+                        @foreach(['' => 'Chọn học vị / chức danh', 'Sinh viên' => 'Sinh viên', 'Thạc sĩ' => 'Thạc sĩ', 'Tiến sĩ' => 'Tiến sĩ', 'Khác' => 'Khác'] as $value => $label)
                             <option value="{{ $value }}" @selected(strtolower((string) old('academic_title', $user->academic_title)) === strtolower($value))>{{ $label }}</option>
                         @endforeach
+                        @if($user->academic_title === 'Giáo viên')
+                            <option value="Giáo viên" selected>Giáo viên (tự khai cũ, không xác minh)</option>
+                        @endif
                     </select>
                     <x-input-error class="mt-2" :messages="$errors->get('academic_title')" />
             </div>

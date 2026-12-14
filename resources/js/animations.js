@@ -100,7 +100,7 @@ function animateCounter(el) {
 function initStatCounters() {
     if (prefersReducedMotion) return;
 
-    const statEls = document.querySelectorAll('.stat-number, .text-2xl.font-bold.text-gray-900');
+    const statEls = document.querySelectorAll('.stat-number');
     if (statEls.length === 0) return;
 
     const observer = new IntersectionObserver(
@@ -245,45 +245,6 @@ function initButtonRipple() {
 }
 
 /* ============================================================
-   12. Page transition — fade out khi rời trang
-   ============================================================ */
-function initPageTransition() {
-    if (prefersReducedMotion) return;
-
-    document.addEventListener('click', (e) => {
-        const link = e.target.closest('a[href]');
-        if (!link) return;
-
-        const url = link.href;
-        if (
-            !url ||
-            link.target === '_blank' ||
-            link.hasAttribute('download') ||
-            url.startsWith('#') ||
-            url.startsWith('mailto:') ||
-            url.startsWith('javascript:') ||
-            new URL(url, location.href).origin !== location.origin
-        ) return;
-
-        // Không animate submit form links
-        if (link.closest('form')) return;
-
-        e.preventDefault();
-
-        const main = document.querySelector('main');
-        if (main) {
-            main.style.transition = 'opacity 160ms ease, transform 160ms ease';
-            main.style.opacity = '0';
-            main.style.transform = 'translateY(6px)';
-        }
-
-        setTimeout(() => {
-            location.href = url;
-        }, 150);
-    });
-}
-
-/* ============================================================
    13. Scroll Progress Bar
    ============================================================ */
 function initScrollProgress() {
@@ -332,6 +293,7 @@ function initBackToTop() {
     }, { passive: true });
 
     btn.addEventListener('click', () => {
+        window.dispatchEvent(new Event('forum:scroll-to-top'));
         window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 }
@@ -582,7 +544,6 @@ function boot() {
     initSmoothScroll();
     initSidebarStagger();
     initButtonRipple();
-    initPageTransition();
     initScrollProgress();
     initBackToTop();
     initCardSpecularTilt();

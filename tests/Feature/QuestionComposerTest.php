@@ -51,6 +51,33 @@ class QuestionComposerTest extends TestCase
             ->assertSee('question-feed-card__media', false);
     }
 
+    public function test_question_title_and_body_can_exceed_previous_storage_limits(): void
+    {
+        $user = User::factory()->create();
+        $title = str_repeat('T', 300);
+        $body = str_repeat('B', 70_000);
+
+        $this->actingAs($user)->post(route('questions.store'), [
+            'title' => $title,
+            'body' => $body,
+        ])->assertRedirect();
+
+        $question = Question::where('title', $title)->firstOrFail();
+        $this->assertSame(70_000, strlen($question->body));
+
+        $updatedTitle = str_repeat('U', 300);
+        $updatedBody = str_repeat('C', 70_001);
+
+        $this->put(route('questions.update', $question), [
+            'title' => $updatedTitle,
+            'body' => $updatedBody,
+        ])->assertRedirect();
+
+        $question->refresh();
+        $this->assertSame($updatedTitle, $question->title);
+        $this->assertSame(70_001, strlen($question->body));
+    }
+
     public function test_question_can_be_posted_with_a_video_attachment(): void
     {
         Storage::fake('public');
@@ -69,6 +96,27 @@ class QuestionComposerTest extends TestCase
         Storage::disk('public')->assertExists($media->path);
     }
 
+    public function test_invalid_video_upload_error_renders_on_the_create_page(): void
+    {
+        $user = User::factory()->create();
+        $invalidVideo = UploadedFile::fake()->create('walkthrough.mp4', 512, 'text/plain');
+
+        $response = $this->actingAs($user)
+            ->from(route('questions.create'))
+            ->post(route('questions.store'), [
+                'title' => 'How do I reproduce this issue?',
+                'body' => 'This recording should be a valid video file.',
+                'attachments' => [$invalidVideo],
+            ]);
+
+        $response->assertRedirect(route('questions.create'))
+            ->assertSessionHasErrors('attachments.0');
+
+        $this->get(route('questions.create'))
+            ->assertOk()
+            ->assertSee('Chưa thể đăng bài');
+    }
+
     public function test_question_composer_has_cancel_action_optional_subject_and_attachment_controls(): void
     {
         Subject::create(['code' => 'CS101', 'name' => 'Computer Science']);
@@ -84,7 +132,21 @@ class QuestionComposerTest extends TestCase
             ->assertSee('Đăng bài')
             ->assertSee('id="question-title"', false)
             ->assertSee('id="question-body"', false)
+            ->assertDontSee('maxlength="200"', false)
+            ->assertDontSee('minlength=', false)
             ->assertDontSee('data-writing-field', false);
+    }
+
+    public function test_question_can_be_posted_with_single_character_title_and_body(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post(route('questions.store'), [
+            'title' => 'T',
+            'body' => 'B',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('questions', ['title' => 'T', 'body' => 'B']);
     }
 
     public function test_share_posts_are_saved_and_use_comments_instead_of_answers(): void
@@ -104,15 +166,18 @@ class QuestionComposerTest extends TestCase
         $this->actingAs($user)->get(route('questions.show', $question))
             ->assertOk()
             ->assertSee('Bài chia sẻ')
-            ->assertSee('Đánh giá Yes')
-            ->assertSee('Đánh giá No')
+            ->assertSee('Tăng điểm bài viết')
+            ->assertSee('Giảm điểm bài viết')
+            ->assertDontSee('Đánh giá Yes')
+            ->assertDontSee('Đánh giá No')
             ->assertSee('id="post-comments"', false)
             ->assertDontSee('id="answer-form"', false);
 
         $this->get(route('questions.index'))
             ->assertOk()
-            ->assertSee('Đánh giá Yes')
-            ->assertSee('Đánh giá No');
+            ->assertSee('0 phiếu')
+            ->assertDontSee('Đánh giá Yes')
+            ->assertDontSee('Đánh giá No');
     }
 
     public function test_question_list_can_be_filtered_by_post_type(): void
@@ -165,5 +230,43 @@ class QuestionComposerTest extends TestCase
 
         Storage::disk('public')->assertMissing($media->path);
         $this->assertDatabaseMissing('question_media', ['id' => $media->id]);
+    }
+
+    public function test_question_update_cannot_count_another_questions_media_as_removed(): void
+    {
+        $user = User::factory()->create();
+        $question = Question::create([
+            'user_id' => $user->id,
+            'title' => 'A question already at its attachment limit',
+            'body' => 'The body has enough text to pass the update validation rules.',
+        ]);
+        $otherQuestion = Question::create([
+            'user_id' => $user->id,
+            'title' => 'Another question with separate media',
+            'body' => 'This is another body with enough text for validation.',
+        ]);
+
+        for ($i = 1; $i <= 6; $i++) {
+            $question->media()->create([
+                'path' => "questions/{$question->id}/{$i}.png",
+                'mime_type' => 'image/png',
+            ]);
+        }
+
+        $foreignMedia = $otherQuestion->media()->create([
+            'path' => "questions/{$otherQuestion->id}/foreign.png",
+            'mime_type' => 'image/png',
+        ]);
+
+        $this->actingAs($user)
+            ->put(route('questions.update', $question), [
+                'title' => 'An updated question title',
+                'body' => 'The updated body remains long enough for validation.',
+                'remove_media_ids' => [$foreignMedia->id],
+            ])
+            ->assertSessionHasErrors('remove_media_ids.0');
+
+        $this->assertSame(6, $question->media()->count());
+        $this->assertDatabaseHas('question_media', ['id' => $foreignMedia->id]);
     }
 }

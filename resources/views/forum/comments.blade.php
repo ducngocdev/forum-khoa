@@ -32,7 +32,7 @@
   @endforeach
   @auth
     <button type="button" class="add-comment-link" data-comment-toggle>Thêm bình luận</button>
-    <form method="POST" action="{{ route('comments.store') }}" class="comment-form" data-comment-form hidden>@csrf
+    <form method="POST" action="{{ route('comments.store') }}" novalidate class="comment-form" data-comment-form hidden>@csrf
       <input type="hidden" name="type" value="{{ $type }}"><input type="hidden" name="id" value="{{ $model->id }}">
       <input name="body" required minlength="3" placeholder="Viết bình luận..." aria-label="Nội dung bình luận">
       <button type="submit">Gửi</button>

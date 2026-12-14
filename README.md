@@ -29,14 +29,16 @@ Công nghệ: Laravel 12, MySQL (full-text search), Blade, Tailwind CSS.
 ## Chức năng
 - Đăng bài theo hai dạng Thắc mắc và Chia sẻ; trả lời, bình luận theo môn học
 - Bình chọn, chọn câu trả lời được chấp nhận
+- Chat riêng, chặn liên hệ và báo cáo tin nhắn cho kiểm duyệt viên
 - Tìm kiếm full-text theo từ khóa, lọc theo môn và thẻ, sắp xếp theo mới nhất/nhiều phiếu/nhiều lượt xem
 - Gợi ý câu hỏi tương tự khi đang soạn câu hỏi mới
 - Đăng câu hỏi không bắt buộc chọn môn học, đính kèm tối đa 6 tệp (ảnh tối đa 5 MB/tệp, video tối đa 50 MB/tệp)
-- Chống gian lận bình chọn (không tự bầu, giới hạn tần suất, phát hiện bầu dồn, phiếu nghi vấn không tính điểm)
+- Chống gian lận bình chọn (không tự bầu, giới hạn tần suất thao tác, phát hiện bầu dồn; phiếu nghi vấn không tính điểm bài viết hoặc uy tín)
 - Điểm uy tín thành viên và lịch sử điểm
 - Báo cáo vi phạm, kiểm duyệt nội dung
 - Thống kê câu hỏi theo môn, người đóng góp nổi bật (dùng SQL view)
 - Hồ sơ cá nhân có ảnh đại diện, vai trò/học vị, lớp, năm học, giới thiệu và lịch sử hoạt động
+- Quyền giảng viên, kiểm duyệt viên và quản trị viên được cấp qua quản trị; chức danh hồ sơ chỉ dùng để hiển thị
 - Lưu bài đăng và câu trả lời để xem lại trong trang cá nhân
 - Chợ sách cũ để thành viên đăng bán hoặc cho tặng, tìm kiếm và lọc theo hình thức; ảnh sách tùy chọn (JPG, PNG, GIF, WEBP, tối đa 5MB)
 
@@ -50,11 +52,26 @@ Công nghệ: Laravel 12, MySQL (full-text search), Blade, Tailwind CSS.
 1. Bật MySQL, tạo database `forum_khoa` (utf8mb4_unicode_ci)
 2. `composer install` và `npm install`
 3. `copy .env.example .env` rồi `php artisan key:generate`
-4. Bật tiện ích PHP `fileinfo` trong `php.ini` để kiểm tra loại tệp tải lên. Trên Windows, có thể dùng `run.bat` để chạy server cục bộ kèm tiện ích này.
+4. Bật tiện ích PHP `fileinfo` trong `php.ini`; đặt `upload_max_filesize=50M` và `post_max_size=310M` để hỗ trợ tối đa 6 tệp, mỗi video 50 MB. Khởi động lại PHP/server sau khi đổi cấu hình.
 5. `php artisan migrate --seed` và `php artisan storage:link`
-6. `npm run build`, sau đó chạy `php artisan serve` và mở http://127.0.0.1:8000; hoặc dùng `run.bat` trên Windows.
+6. `npm run build`, sau đó chạy `php artisan serve` và mở http://127.0.0.1:8000.
+
+## Kiểm thử và CI
+
+- Chạy kiểm thử PHP bằng `composer test`; môi trường cần bật extension `fileinfo` và `pdo_sqlite`.
+- Kiểm tra frontend production bằng `npm run build`.
+- Chạy smoke tests trình duyệt bằng `npm test`; Playwright sẽ tạo SQLite database riêng trong `database/browser-tests.sqlite`.
+- GitHub Actions chạy PHP tests trên SQLite và MySQL, build frontend, và smoke tests Chromium khi push hoặc tạo pull request.
+
+## Lưu ý production
+
+- Các tài khoản mẫu bên dưới chỉ dùng cho môi trường phát triển. Không chạy `php artisan migrate --seed` trên production.
+- Cấu hình `APP_ENV=production`, `APP_DEBUG=false`, khóa `APP_KEY`, cookie/session bảo mật và thông tin database riêng trước khi triển khai.
 
 ## Tài khoản thử (mật khẩu: password)
+
+> Chỉ dùng trong môi trường phát triển cục bộ.
+
 - Quản trị: admin@forum.test
 - Kiểm duyệt viên: mod@forum.test
 - Sinh viên: a@forum.test, b@forum.test

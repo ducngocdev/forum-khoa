@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Báo Cáo Tiến Độ Dự Án - Forum Khoa</title>
+<style>
+  @page {
+    size: A4 portrait;
+    margin: 8mm 10mm 8mm 10mm;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #1e293b;
+    background-color: #ffffff;
+    font-size: 8.4pt;
+    line-height: 1.35;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .header {
+    border-bottom: 2px solid #2563eb;
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .header-left h1 {
+    font-size: 13.5pt;
+    font-weight: 800;
+    color: #1e3a8a;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    margin-bottom: 2px;
+  }
+  .header-left .subtitle {
+    font-size: 8.8pt;
+    color: #475569;
+    font-weight: 600;
+  }
+  .header-right {
+    text-align: right;
+    font-size: 7.8pt;
+    color: #64748b;
+    line-height: 1.3;
+  }
+  .header-right strong {
+    color: #1e293b;
+  }
+  .badge {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 7pt;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .badge-success { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  .badge-warning { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+  .badge-danger { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
+  .meta-bar {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    padding: 5px 8px;
+    margin-bottom: 8px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    font-size: 7.8pt;
+  }
+  .meta-item strong {
+    color: #334155;
+    display: block;
+    font-size: 7.2pt;
+    text-transform: uppercase;
+    letter-spacing: 0.2px;
+  }
+
+  .section {
+    margin-bottom: 7px;
+  }
+  .section-title {
+    font-size: 9.2pt;
+    font-weight: 700;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 4px;
+    border-left: 3.5px solid #2563eb;
+    padding-left: 6px;
+    background: linear-gradient(90deg, #eff6ff 0%, #ffffff 100%);
+    padding-top: 2px;
+    padding-bottom: 2px;
+  }
+  .section-title.warning {
+    border-left-color: #d97706;
+    background: linear-gradient(90deg, #fffbeb 0%, #ffffff 100%);
+  }
+  .section-title.danger {
+    border-left-color: #dc2626;
+    background: linear-gradient(90deg, #fef2f2 0%, #ffffff 100%);
+  }
+
+  /* 2-column grid for section 1 */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .card {
+    border: 1px solid #e2e8f0;
+    border-radius: 5px;
+    padding: 5px 7px;
+    background: #ffffff;
+  }
+  .card-title {
+    font-weight: 700;
+    color: #1e3a8a;
+    font-size: 8pt;
+    margin-bottom: 3px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  ul {
+    list-style: none;
+    padding-left: 0;
+  }
+  li {
+    position: relative;
+    padding-left: 11px;
+    margin-bottom: 2px;
+    font-size: 7.9pt;
+  }
+  li::before {
+    content: "•";
+    position: absolute;
+    left: 2px;
+    color: #2563eb;
+    font-weight: bold;
+  }
+  .card-warning li::before { color: #d97706; }
+  .card-danger li::before { color: #dc2626; }
+
+  /* Blocker item styling */
+  .blocker-item {
+    border: 1px solid #fed7aa;
+    background: #fffaf5;
+    border-radius: 4px;
+    padding: 4px 6px;
+    margin-bottom: 4px;
+  }
+  .blocker-item:last-child { margin-bottom: 0; }
+  .blocker-header {
+    font-weight: 700;
+    color: #9a3412;
+    font-size: 8pt;
+    display: flex;
+    justify-content: space-between;
+  }
+  .blocker-desc {
+    color: #475569;
+    font-size: 7.6pt;
+    margin-top: 1px;
+  }
+  .blocker-sol {
+    color: #166534;
+    font-size: 7.5pt;
+    margin-top: 1px;
+    font-weight: 600;
+  }
+
+  .footer {
+    margin-top: 6px;
+    padding-top: 4px;
+    border-top: 1px dashed #cbd5e1;
+    display: flex;
+    justify-content: space-between;
+    font-size: 7.2pt;
+    color: #64748b;
+  }
+</style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-left">
+      <h1>Báo Cáo Tiến Độ Dự Án (1 Trang)</h1>
+      <div class="subtitle">Đề tài: Diễn đàn Hỏi đáp & Trao đổi Học thuật cho Sinh viên Khoa</div>
+    </div>
+    <div class="header-right">
+      <div><strong>Công nghệ:</strong> Laravel 12 • MySQL 8 • Tailwind CSS</div>
+      <div><strong>Ngày cập nhật:</strong> 29/11/2026 • <strong>Chi nhánh:</strong> Thv2</div>
+    </div>
+  </div>
+
+  <!-- META INFO -->
+  <div class="meta-bar">
+    <div class="meta-item">
+      <strong>Khối lượng hoàn thành</strong>
+      <span style="color: #16a34a; font-weight:700;">85% (Cốt lõi đã chạy ổn định)</span>
+    </div>
+    <div class="meta-item">
+      <strong>Kiểm thử tự động</strong>
+      <span style="font-weight:600;">76 Passed / 76 Functional Tests</span>
+    </div>
+    <div class="meta-item">
+      <strong>Cơ sở dữ liệu</strong>
+      <span>15 Migrations • MySQL View • FTS</span>
+    </div>
+    <div class="meta-item">
+      <strong>Tình trạng tiến độ</strong>
+      <span class="badge badge-success">Đúng lộ trình hoàn thiện</span>
+    </div>
+  </div>
+
+  <!-- 1. ĐÃ LÀM ĐƯỢC GÌ -->
+  <div class="section">
+    <div class="section-title">
+      <span>1. CÁC TÍNH NĂNG VÀ HẠNG MỤC ĐÃ LÀM ĐƯỢC</span>
+      <span class="badge badge-success">Hoàn thành ~85%</span>
+    </div>
+
+    <div class="grid-2">
+      <!-- Cột 1.1 -->
+      <div class="card">
+        <div class="card-title">A. Nghiệp vụ Hỏi - Đáp & Thảo luận</div>
+        <ul>
+          <li><strong>2 hình thức bài đăng:</strong> Thắc mắc (cần lời giải) & Chia sẻ (trao đổi/kinh nghiệm).</li>
+          <li><strong>Cấu trúc môn học & Tag:</strong> Phân nhóm môn khoa học, gắn thẻ phân loại tìm kiếm.</li>
+          <li><strong>Gợi ý câu hỏi tương tự:</strong> Tự động tìm câu hỏi liên quan qua AJAX khi nhập tiêu đề.</li>
+          <li><strong>Đính kèm Media:</strong> Hỗ trợ tối đa 6 tệp (ảnh ≤ 5MB, video clip ngắn ≤ 50MB).</li>
+          <li><strong>Câu trả lời chuẩn:</strong> Chọn Accepted Answer, khóa ngoại bảo đảm toàn vẹn dữ liệu.</li>
+        </ul>
+      </div>
+
+      <!-- Cột 1.2 -->
+      <div class="card">
+        <div class="card-title">B. Tương tác, Chống gian lận & Danh tiếng</div>
+        <ul>
+          <li><strong>Hệ thống Bình chọn:</strong> Upvote / Downvote phân tách hủy vote và đổi chiều vote.</li>
+          <li><strong>Chống gian lận (Anti-fraud):</strong> Ngăn tự bầu, giới hạn tần suất, khoanh vùng phiếu nghi vấn (không tính điểm uy tín).</li>
+          <li><strong>Điểm danh tiếng (Reputation):</strong> Thuật toán cộng/trừ điểm có dấu, bảo toàn lịch sử; bảng vàng vinh danh sinh viên tích cực.</li>
+          <li><strong>Lưu trữ (Bookmarks):</strong> Đánh dấu lưu câu hỏi và câu trả lời vào trang cá nhân.</li>
+        </ul>
+      </div>
+
+      <!-- Cột 1.3 -->
+      <div class="card">
+        <div class="card-title">C. Kết nối Xã hội & Chợ sách Sinh viên</div>
+        <ul>
+          <li><strong>Mạng lưới kết bạn:</strong> Gửi, hủy, chấp nhận, từ chối lời mời và hủy kết bạn.</li>
+          <li><strong>Nhắn tin trực tiếp 1-1:</strong> Hộp thoại trò chuyện cá nhân, tìm kiếm bạn chat, cập nhật số tin nhắn chưa đọc.</li>
+          <li><strong>Chợ sách cũ:</strong> Đăng tin bán/trao đổi/tặng giáo trình, đính kèm ảnh, lọc theo phân loại.</li>
+          <li><strong>Bình luận đa cấp & Thông báo:</strong> Trao đổi dưới bài viết, nhận thông báo tương tác.</li>
+        </ul>
+      </div>
+
+      <!-- Cột 1.4 -->
+      <div class="card">
+        <div class="card-title">D. Kiểm duyệt, Quản trị & Giao diện</div>
+        <ul>
+          <li><strong>Kiểm duyệt (Moderation):</strong> Báo cáo bài viết vi phạm, kiểm duyệt viên duyệt/ẩn nội dung.</li>
+          <li><strong>Quản trị tài khoản:</strong> Khóa/mở khóa tài khoản, phân quyền Role (Admin, Mod, SV), xóa user an toàn.</li>
+          <li><strong>Tra cứu & Báo cáo:</strong> Tìm kiếm Full-text tiếng Việt, View SQL thống kê môn học.</li>
+          <li><strong>Giao diện:</strong> Responsive Tailwind CSS, Dark/Light Mode, hỗ trợ giảm chuyển động.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. CHƯA LÀM ĐƯỢC GÌ -->
+  <div class="section">
+    <div class="section-title warning">
+      <span>2. CÁC HẠNG MỤC CHƯA LÀM ĐƯỢC (TỒN ĐỌNG / DỰ KIẾN TIẾP THEO)</span>
+      <span class="badge badge-warning">Còn lại ~15%</span>
+    </div>
+    <div class="card card-warning" style="background:#fffdfa;">
+      <div class="grid-2">
+        <ul>
+          <li><strong>WebSockets thời gian thực (Pusher/Reverb):</strong> Tin nhắn và thông báo hiện dùng HTTP polling/refresh trang, chưa broadcast sự kiện socket tức thì.</li>
+          <li><strong>Đăng nhập một chạm (SSO / OAuth 2.0):</strong> Chưa liên kết xác thực tài khoản Google / Email sinh viên của trường (@student.ctu.edu.vn).</li>
+          <li><strong>Bộ lọc nội dung tự động bằng AI / Regex:</strong> Chưa có cơ chế quét từ khóa nhạy cảm tự động trước khi xuất bản; đang phụ thuộc 100% vào báo cáo thủ công.</li>
+        </ul>
+        <ul>
+          <li><strong>Bộ nhớ đệm phân tầng (Redis Cache):</strong> Bảng xếp hạng và danh sách câu hỏi nổi bật vẫn đọc trực tiếp từ MySQL, chưa tối ưu tải qua Redis cache.</li>
+          <li><strong>Lưu trữ đám mây (Cloudflare R2 / S3):</strong> Media hiện lưu trên máy chủ cục bộ (local storage), chưa kết nối S3 để giảm tải dung lượng server.</li>
+          <li><strong>PWA / Thông báo đẩy trên di động:</strong> Chưa đóng gói Service Worker và Web Push Notification khi người dùng tắt trình duyệt.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. ĐANG VƯỚNG Ở ĐÂU -->
+  <div class="section">
+    <div class="section-title danger">
+      <span>3. CÁC VẤN ĐỀ ĐANG VƯỚNG MẮC & HƯỚNG XỬ LÝ (BLOCKERS)</span>
+      <span class="badge badge-danger">Cần giải quyết</span>
+    </div>
+
+    <div class="blocker-item">
+      <div class="blocker-header">
+        <span>① Môi trường PHP CLI Windows thiếu extension fileinfo</span>
+        <span class="badge badge-danger">Lỗi kiểm thử cục bộ</span>
+      </div>
+      <div class="blocker-desc"><strong>Vướng mắc:</strong> Bản PHP CLI mặc định trên Windows chưa bật <code>ext-fileinfo</code> trong <code>php.ini</code>, dẫn đến lỗi <code>Class "finfo" not found</code> khi chạy kiểm thử tự động (Unit/Feature tests) với chức năng upload file.</div>
+      <div class="blocker-sol">➥ Cần bật chính thức extension <code>fileinfo</code> trong <code>php.ini</code> hoặc bổ sung adapter fallback MIME detector.</div>
+    </div>
+
+    <div class="blocker-item">
+      <div class="blocker-header">
+        <span>② Độ chính xác tìm kiếm Tiếng Việt Full-Text trên MySQL</span>
+        <span class="badge badge-warning">Cần tối ưu</span>
+      </div>
+      <div class="blocker-desc"><strong>Vướng mắc:</strong> Full-Text Search tự nhiên của MySQL đôi khi bỏ sót từ khóa có dấu / không dấu và từ ghép chuyên ngành tin học ngắn (ví dụ: "C++", "C#", thuật ngữ 2 ký tự do hạn chế <code>ft_min_word_len</code>).</div>
+      <div class="blocker-sol">➥ Đang xử lý: Đang bổ sung cột từ khóa chuẩn hóa (slug/unaccented text) hoặc tích hợp Laravel Scout với Meilisearch.</div>
+    </div>
+
+    <div class="blocker-item">
+      <div class="blocker-header">
+        <span>③ Tải lên và hiển thị video dung lượng lớn (50MB) trên Local Storage</span>
+        <span class="badge badge-warning">Hạ tầng máy chủ</span>
+      </div>
+      <div class="blocker-desc"><strong>Vướng mắc:</strong> Xử lý upload trực tiếp file video lớn 50MB qua HTTP request làm nghẽn tiến trình PHP-FPM và nhanh đầy ổ cứng cục bộ khi nhiều sinh viên cùng gửi tệp.</div>
+      <div class="blocker-sol">➥ Đang xử lý: Dự kiến phân mảnh chunk upload hoặc dùng presigned URL đẩy trực tiếp lên Cloud Storage / Object Storage.</div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <span>Hệ thống Diễn đàn Học thuật Khoa • Tài liệu báo cáo nhanh</span>
+    <span>Sinh viên thực hiện: Nhóm phát triển • Trang 1/1</span>
+  </div>
+
+</body>
+</html>

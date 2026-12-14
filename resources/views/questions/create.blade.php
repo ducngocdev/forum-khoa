@@ -21,7 +21,7 @@
           </div>
         @endif
 
-        <form method="POST" action="{{ route('questions.store') }}" enctype="multipart/form-data" class="question-composer space-y-5">
+        <form method="POST" action="{{ route('questions.store') }}" enctype="multipart/form-data" novalidate class="question-composer space-y-5">
           @csrf
           <div class="question-composer__intro">
             <span class="question-composer__icon" aria-hidden="true">
@@ -56,7 +56,8 @@
 
           <div>
             <label for="question-title" class="question-field-label">Tiêu đề bài viết</label>
-            <input id="question-title" name="title" value="{{ old('title') }}" required minlength="10" maxlength="200" placeholder="Ví dụ: Cách khắc phục lỗi kết nối MySQL trong Laravel?" class="question-field question-field--title">
+            <input id="question-title" name="title" value="{{ old('title') }}" required placeholder="Ví dụ: Cách khắc phục lỗi kết nối MySQL trong Laravel?" class="question-field question-field--title">
+            <x-input-error :messages="$errors->get('title')" class="mt-2" />
             <div id="similar" class="mt-2 space-y-1 text-sm"></div>
           </div>
 
@@ -74,8 +75,9 @@
 
           <div>
             <label for="question-body" class="question-field-label">Nội dung chi tiết</label>
-            <textarea id="question-body" name="body" rows="9" required minlength="20" placeholder="Mô tả chi tiết nội dung, bối cảnh hoặc điều bạn muốn mọi người cùng trao đổi. (hỗ trợ Markdown và khối mã ```)" class="question-field question-field--body">{{ old('body') }}</textarea>
-            <p class="mt-1.5 text-xs text-gray-500">Tối thiểu 20 ký tự. Không chia sẻ thông tin cá nhân nhạy cảm.</p>
+            <textarea id="question-body" name="body" rows="9" required placeholder="Mô tả chi tiết nội dung, bối cảnh hoặc điều bạn muốn mọi người cùng trao đổi. (hỗ trợ Markdown và khối mã ```)" class="question-field question-field--body">{{ old('body') }}</textarea>
+            <x-input-error :messages="$errors->get('body')" class="mt-2" />
+            <p class="mt-1.5 text-xs text-gray-500">Không chia sẻ thông tin cá nhân nhạy cảm.</p>
           </div>
 
           <div class="rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/50 p-4">
@@ -104,6 +106,8 @@
               </label>
             </div>
             <input id="question-attachments" name="attachments[]" type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime" class="sr-only">
+            <x-input-error :messages="$errors->get('attachments')" class="mt-2" />
+            <x-input-error :messages="collect($errors->get('attachments.*'))->flatten()->all()" class="mt-2" />
             <div data-attachment-preview class="question-attachment-preview" aria-live="polite"></div>
           </div>
 

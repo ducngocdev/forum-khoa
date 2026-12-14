@@ -40,7 +40,7 @@
     @if($question->post_type !== 'share')
       <section class="question-answer-feed space-y-4" aria-labelledby="answers-heading">
         <div class="question-feed-divider">
-          <h2 id="answers-heading">{{ $answers->count() }} câu trả lời</h2>
+          <h2 id="answers-heading">{{ $answers->total() }} câu trả lời</h2>
           <span>Chia sẻ kiến thức, giữ cuộc trò chuyện thân thiện.</span>
         </div>
 
@@ -51,16 +51,18 @@
             Chưa có câu trả lời nào cho câu hỏi này. Hãy là người đầu tiên giúp đỡ bạn học!
           </div>
         @endforelse
+        {{ $answers->links() }}
       </section>
 
       <section id="answer-form" class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
         <h2 class="text-lg font-bold text-gray-900">Câu trả lời của bạn</h2>
         @auth
-          <form method="POST" action="{{ route('answers.store', $question) }}" class="mt-4 space-y-3">
+          <form method="POST" action="{{ route('answers.store', $question) }}" novalidate class="mt-4 space-y-3">
             @csrf
             <textarea name="body" rows="6" required minlength="10"
                       placeholder="Viết câu trả lời chi tiết, dẫn chứng hoặc giải pháp của bạn (hỗ trợ định dạng Markdown)..."
-                      class="w-full rounded-lg border border-gray-200 p-3 text-sm leading-6 transition placeholder:text-gray-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100"></textarea>
+                      class="w-full rounded-lg border border-gray-200 p-3 text-sm leading-6 transition placeholder:text-gray-400 focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-100">{{ old('body') }}</textarea>
+            <x-input-error :messages="$errors->get('body')" class="mt-1" />
             <div class="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
               <span class="text-xs text-gray-500">Tối thiểu 10 ký tự · Hỗ trợ Markdown</span>
               <button class="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-100">
