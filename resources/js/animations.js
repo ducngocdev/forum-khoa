@@ -366,23 +366,46 @@ function initAmbientParticles() {
         mouse.targetY = e.clientY;
     }, { passive: true });
 
-    // Tạo các hạt bụi phát sáng bay lơ lửng
-    const particleCount = Math.min(38, Math.max(18, Math.floor(window.innerWidth / 40)));
-    for (let i = 0; i < particleCount; i++) {
-        particles.push({
+    // Tạo vì sao cho chủ đề tối và hạt nắng/mây nhẹ cho chủ đề sáng
+    const starCount = Math.min(160, Math.max(90, Math.floor((window.innerWidth * window.innerHeight) / 9500)));
+    const stars = [];
+    for (let i = 0; i < starCount; i++) {
+        const isBright = Math.random() > 0.88;
+        const palette = [
+            [255, 255, 255],
+            [219, 234, 254],
+            [254, 243, 199],
+            [186, 230, 253],
+        ];
+        const color = palette[Math.floor(Math.random() * palette.length)];
+        stars.push({
             x: Math.random() * width,
             y: Math.random() * height,
-            radius: Math.random() * 1.6 + 0.9,
-            baseAlpha: Math.random() * 0.32 + 0.16,
-            alpha: 0.2,
-            vx: (Math.random() - 0.5) * 0.22,
-            vy: -(Math.random() * 0.32 + 0.12),
-            sineOffset: Math.random() * Math.PI * 2,
-            sineSpeed: Math.random() * 0.012 + 0.006,
-            colorVariant: Math.random(),
+            radius: isBright ? Math.random() * 1.4 + 1.2 : Math.random() * 1.1 + 0.35,
+            baseAlpha: isBright ? Math.random() * 0.35 + 0.6 : Math.random() * 0.45 + 0.2,
+            twinkleOffset: Math.random() * Math.PI * 2,
+            twinkleSpeed: Math.random() * 0.03 + 0.012,
+            isBright,
+            color,
         });
     }
 
+    const skyMotes = [];
+    const moteCount = Math.min(28, Math.max(14, Math.floor(window.innerWidth / 55)));
+    for (let i = 0; i < moteCount; i++) {
+        skyMotes.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            radius: Math.random() * 2.2 + 1.0,
+            alpha: Math.random() * 0.35 + 0.2,
+            vx: Math.random() * 0.22 + 0.08,
+            vy: (Math.random() - 0.5) * 0.08,
+            driftOffset: Math.random() * Math.PI * 2,
+        });
+    }
+
+    let shootingStar = null;
+    let nextShootingStarAt = 160;
     let time = 0;
 
     const render = () => {
@@ -393,82 +416,92 @@ function initAmbientParticles() {
 
         ctx.clearRect(0, 0, width, height);
 
-        // Smooth mouse interpolate
         mouse.x += (mouse.targetX - mouse.x) * 0.08;
         mouse.y += (mouse.targetY - mouse.y) * 0.08;
 
         const isDark = document.documentElement.dataset.theme === 'dark';
         time += 1;
 
-        for (let i = 0; i < particles.length; i++) {
-            const p = particles[i];
+        if (isDark) {
+            // Bầu trời đêm đầy vì sao lấp lánh
+            for (let i = 0; i < stars.length; i++) {
+                const s = stars[i];
+                const twinkle = Math.sin(time * s.twinkleSpeed + s.twinkleOffset) * 0.28;
+                const alpha = Math.max(0.08, Math.min(1, s.baseAlpha + twinkle));
+                const [r, g, b] = s.color;
 
-            // Chuyển động hướng lên + dao động sóng mềm mại
-            p.y += p.vy;
-            p.x += p.vx + Math.sin(time * p.sineSpeed + p.sineOffset) * 0.35;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+                ctx.fill();
 
-            // Vòng lặp khi vượt ra ngoài màn hình
-            if (p.y < -12) {
-                p.y = height + 12;
-                p.x = Math.random() * width;
-            }
-            if (p.x < -12) p.x = width + 12;
-            if (p.x > width + 12) p.x = -12;
-
-            // Khoảng cách tới chuột
-            const dx = p.x - mouse.x;
-            const dy = p.y - mouse.y;
-            const dist = Math.sqrt(dx * dx + dy * dy);
-
-            // Nhấp nháy nhẹ
-            let currentAlpha = p.baseAlpha + Math.sin(time * 0.02 + p.sineOffset) * 0.12;
-            if (dist < 130) {
-                const boost = (1 - dist / 130) * 0.5;
-                currentAlpha = Math.min(1, currentAlpha + boost);
-                p.x += (dx / dist) * 0.45;
-                p.y += (dy / dist) * 0.45;
-            }
-
-            // Vẽ hạt
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-
-            let r = 59, g = 130, b = 246; // Xanh lam
-            if (p.colorVariant > 0.66) {
-                r = 168; g = 85; b = 247; // Tím violet
-            } else if (p.colorVariant > 0.33) {
-                r = 14; g = 165; b = 233; // Cyan ngọc
-            }
-
-            if (isDark) {
-                if (p.colorVariant > 0.66) {
-                    r = 192; g = 132; b = 252;
-                } else if (p.colorVariant > 0.33) {
-                    r = 56; g = 189; b = 248;
-                } else {
-                    r = 96; g = 165; b = 250;
-                }
-            }
-
-            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${Math.max(0, currentAlpha)})`;
-            ctx.fill();
-
-            // Vẽ các đường nối chòm sao cực mảnh giữa các hạt gần nhau
-            for (let j = i + 1; j < particles.length; j++) {
-                const p2 = particles[j];
-                const pDx = p.x - p2.x;
-                const pDy = p.y - p2.y;
-                const pDist = Math.sqrt(pDx * pDx + pDy * pDy);
-
-                if (pDist < 80) {
-                    const lineAlpha = (1 - pDist / 80) * (isDark ? 0.16 : 0.09);
+                if (s.isBright && alpha > 0.65) {
+                    const arm = s.radius * 3.2;
                     ctx.beginPath();
-                    ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${lineAlpha})`;
-                    ctx.lineWidth = 0.65;
-                    ctx.moveTo(p.x, p.y);
-                    ctx.lineTo(p2.x, p2.y);
+                    ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${alpha * 0.55})`;
+                    ctx.lineWidth = 0.8;
+                    ctx.moveTo(s.x - arm, s.y);
+                    ctx.lineTo(s.x + arm, s.y);
+                    ctx.moveTo(s.x, s.y - arm);
+                    ctx.lineTo(s.x, s.y + arm);
                     ctx.stroke();
                 }
+            }
+
+            // Sao băng thỉnh thoảng lướt qua
+            if (!shootingStar && time >= nextShootingStarAt) {
+                shootingStar = {
+                    x: Math.random() * width * 0.75 + width * 0.1,
+                    y: Math.random() * height * 0.35,
+                    vx: 7.5 + Math.random() * 3,
+                    vy: 3.2 + Math.random() * 1.5,
+                    life: 0,
+                    maxLife: 45,
+                };
+            }
+
+            if (shootingStar) {
+                shootingStar.x += shootingStar.vx;
+                shootingStar.y += shootingStar.vy;
+                shootingStar.life += 1;
+                const progress = shootingStar.life / shootingStar.maxLife;
+                const alpha = (1 - progress) * 0.9;
+                const tailX = shootingStar.x - shootingStar.vx * 11;
+                const tailY = shootingStar.y - shootingStar.vy * 11;
+
+                const grad = ctx.createLinearGradient(shootingStar.x, shootingStar.y, tailX, tailY);
+                grad.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
+                grad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+                ctx.beginPath();
+                ctx.strokeStyle = grad;
+                ctx.lineWidth = 1.8;
+                ctx.moveTo(shootingStar.x, shootingStar.y);
+                ctx.lineTo(tailX, tailY);
+                ctx.stroke();
+
+                if (shootingStar.life >= shootingStar.maxLife) {
+                    shootingStar = null;
+                    nextShootingStarAt = time + 260 + Math.floor(Math.random() * 260);
+                }
+            }
+        } else {
+            // Bầu trời ban ngày: hạt sáng nhẹ trôi theo gió
+            for (let i = 0; i < skyMotes.length; i++) {
+                const m = skyMotes[i];
+                m.x += m.vx;
+                m.y += m.vy + Math.sin(time * 0.015 + m.driftOffset) * 0.12;
+
+                if (m.x > width + 10) {
+                    m.x = -10;
+                    m.y = Math.random() * height;
+                }
+                if (m.y < -10) m.y = height + 10;
+                if (m.y > height + 10) m.y = -10;
+
+                ctx.beginPath();
+                ctx.arc(m.x, m.y, m.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${m.alpha})`;
+                ctx.fill();
             }
         }
 

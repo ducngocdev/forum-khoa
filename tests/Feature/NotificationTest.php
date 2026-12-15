@@ -140,6 +140,34 @@ class NotificationTest extends TestCase
         $this->assertEquals(0, $user->unreadNotifications()->count());
     }
 
+    public function test_notification_links_keep_the_current_host(): void
+    {
+        $user = User::factory()->create();
+        $question = Question::create([
+            'user_id' => $user->id,
+            'title' => 'Câu hỏi kiểm tra liên kết thông báo hiện tại',
+            'body' => 'Nội dung câu hỏi dài hơn hai mươi ký tự hợp lệ.',
+            'post_type' => 'question',
+        ]);
+        $user->notify(new ForumActivityNotification(
+            'reputation_up',
+            'Điểm uy tín tăng',
+            'Bạn vừa nhận điểm uy tín.',
+            "http://localhost:8000/questions/{$question->id}#answer-1"
+        ));
+        $notification = $user->notifications()->firstOrFail();
+        $target = "/questions/{$question->id}#answer-1";
+
+        $this->actingAs($user)
+            ->getJson(route('notifications.unread'))
+            ->assertJsonPath('notifications.0.data.url', $target);
+
+        \Illuminate\Support\Facades\URL::forceRootUrl('http://127.0.0.1:8000');
+
+        $this->post("/notifications/{$notification->id}/read")
+            ->assertRedirect("http://127.0.0.1:8000/questions/{$question->id}#answer-1");
+    }
+
     public function test_grouped_subjects_rendered_in_forms(): void
     {
         $user = User::factory()->create();

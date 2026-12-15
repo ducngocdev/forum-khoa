@@ -29,8 +29,8 @@ class ModerationAppealTest extends TestCase
         ]);
         $this->actingAs($author)->post(route('answers.accept', $answer))->assertRedirect();
         $acceptedAt = $question->fresh()->accepted_at;
-        $this->assertSame(22, $author->fresh()->reputation);
-        $this->assertSame(15, $answerer->fresh()->reputation);
+        $this->assertSame(20, $author->fresh()->reputation);
+        $this->assertSame(10, $answerer->fresh()->reputation);
         $report = Report::create([
             'reporter_id' => $reporter->id,
             'reportable_type' => Question::class,
@@ -74,8 +74,8 @@ class ModerationAppealTest extends TestCase
         $this->assertFalse($question->fresh()->is_hidden);
         $this->assertSame($answer->id, $question->fresh()->accepted_answer_id);
         $this->assertSame($acceptedAt->toDateTimeString(), $question->fresh()->accepted_at->toDateTimeString());
-        $this->assertSame(22, $author->fresh()->reputation);
-        $this->assertSame(15, $answerer->fresh()->reputation);
+        $this->assertSame(20, $author->fresh()->reputation);
+        $this->assertSame(10, $answerer->fresh()->reputation);
         $this->assertSame('approved', $appeal->fresh()->status);
         $this->assertDatabaseHas('audit_logs', [
             'action' => 'moderation.restored',
@@ -85,7 +85,7 @@ class ModerationAppealTest extends TestCase
 
         $this->post(route('moderation.restore', ['type' => 'question', 'id' => $question->id]))
             ->assertRedirect();
-        $this->assertSame(22, $author->fresh()->reputation);
+        $this->assertSame(20, $author->fresh()->reputation);
     }
 
     public function test_another_member_cannot_appeal_hidden_content(): void

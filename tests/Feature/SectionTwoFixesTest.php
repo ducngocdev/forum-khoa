@@ -129,8 +129,8 @@ class SectionTwoFixesTest extends TestCase
         ]);
 
         $this->actingAs($asker)->post(route('answers.accept', $answer))->assertRedirect();
-        $this->assertSame(15, $answerer->fresh()->reputation);
-        $this->assertSame(2, $asker->fresh()->reputation);
+        $this->assertSame(10, $answerer->fresh()->reputation);
+        $this->assertSame(0, $asker->fresh()->reputation);
 
         $this->actingAs($moderator)->delete(route('questions.destroy', $question))->assertRedirect();
 

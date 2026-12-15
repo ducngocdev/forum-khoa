@@ -15,14 +15,20 @@ class ChatController extends Controller
     {
         $userId = $r->user()->id;
         $page = max(1, $r->integer('page', 1));
-        $conversationStats = DB::table('direct_messages')
+        $sub = DB::table('direct_messages')
             ->selectRaw('CASE WHEN sender_id = ? THEN receiver_id ELSE sender_id END AS partner_id', [$userId])
-            ->selectRaw('MAX(id) AS last_message_id')
-            ->selectRaw('SUM(CASE WHEN receiver_id = ? AND read_at IS NULL THEN 1 ELSE 0 END) AS unread_count', [$userId])
+            ->addSelect('id')
+            ->selectRaw('CASE WHEN receiver_id = ? AND read_at IS NULL THEN 1 ELSE 0 END AS is_unread', [$userId])
             ->where('is_hidden', false)
             ->where(function ($query) use ($userId) {
                 $query->where('sender_id', $userId)->orWhere('receiver_id', $userId);
-            })
+            });
+
+        $conversationStats = DB::query()
+            ->fromSub($sub, 'dm')
+            ->select('partner_id')
+            ->selectRaw('MAX(id) AS last_message_id')
+            ->selectRaw('SUM(is_unread) AS unread_count')
             ->groupBy('partner_id')
             ->orderByDesc('last_message_id')
             ->paginate(30, ['*'], 'page', $page);
@@ -170,6 +176,20 @@ class ChatController extends Controller
                 'created_at_human' => $message->created_at->format('H:i, d/m'),
                 'read' => false,
             ],
+        ]);
+    }
+
+    /** Thu hồi (ẩn) tin nhắn do chính người dùng đã gửi */
+    public function destroy(Request $r, DirectMessage $message): JsonResponse
+    {
+        abort_unless($message->sender_id === $r->user()->id, 403, 'Bạn chỉ có thể thu hồi tin nhắn của chính mình.');
+        abort_if($message->is_hidden, 404, 'Tin nhắn đã được thu hồi.');
+
+        $message->update(['is_hidden' => true]);
+
+        return response()->json([
+            'success' => true,
+            'message_id' => $message->id,
         ]);
     }
 

@@ -84,17 +84,7 @@
 
     @if($question->relationLoaded('media') && $question->media->isNotEmpty())
         <div class="question-feed-card__media">
-            @foreach($question->media->take(4) as $attachment)
-                @if($attachment->is_video)
-                    <video controls preload="metadata">
-                        <source src="{{ asset('storage/' . $attachment->path) }}" type="{{ $attachment->mime_type }}">
-                    </video>
-                @else
-                    <a href="{{ asset('storage/' . $attachment->path) }}" data-image-viewer data-image-download="{{ basename($attachment->path) }}" aria-label="Mở ảnh đính kèm">
-                        <img src="{{ asset('storage/' . $attachment->path) }}" alt="Ảnh đính kèm của câu hỏi" loading="lazy">
-                    </a>
-                @endif
-            @endforeach
+            @include('questions.partials.media-grid', ['media' => $question->media->take(4), 'isFeedCard' => true])
             @if($question->media->count() > 4)
                 <span class="question-feed-card__more-media">+{{ $question->media->count() - 4 }}</span>
             @endif

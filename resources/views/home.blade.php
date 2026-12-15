@@ -250,7 +250,7 @@
                         <h3 class="font-extrabold text-blue-900 dark:text-blue-200 text-xs uppercase tracking-wider">Cơ chế điểm uy tín</h3>
                     </div>
                     <p class="leading-relaxed text-gray-600 dark:text-gray-300">
-                        Tham gia tích cực để nhận điểm: <strong class="text-blue-700 dark:text-blue-300">+10 đ</strong> khi câu trả lời hữu ích, <strong class="text-emerald-700 dark:text-emerald-400">+15 đ</strong> khi được chấp nhận làm đáp án chuẩn!
+                        Tham gia tích cực để nhận điểm: <strong class="text-blue-700 dark:text-blue-300">+5 đ</strong> khi bài viết/câu trả lời hữu ích (<strong class="text-rose-600 dark:text-rose-400">−5 đ</strong> nếu chưa đạt), <strong class="text-emerald-700 dark:text-emerald-400">+10 đ</strong> khi được chấp nhận làm đáp án chuẩn!
                     </p>
                 </section>
 

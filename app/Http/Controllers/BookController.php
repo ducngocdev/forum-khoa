@@ -17,6 +17,7 @@ class BookController extends Controller
     {
         $books = Book::with('user')
             ->where('status', 'available')
+            ->where('is_hidden', false)
             ->when($request->filled('type'), fn ($query) => $query->where('type', $request->string('type')))
             ->when($request->filled('q'), fn ($query) => $query->where(function ($query) use ($request) {
                 $term = '%' . $request->string('q') . '%';
@@ -66,6 +67,16 @@ class BookController extends Controller
         }
 
         return redirect()->route('profile.edit')->with('status', 'book-updated');
+    }
+
+    public function withdraw(Request $request, Book $book): RedirectResponse
+    {
+        abort_unless($book->user_id === $request->user()->id || $request->user()->isModerator(), 403);
+        abort_if($book->is_hidden, 404);
+
+        $book->update(['is_hidden' => true]);
+
+        return redirect()->route('books.index')->with('status', 'book-withdrawn');
     }
 
     public function destroy(Request $request, Book $book): RedirectResponse

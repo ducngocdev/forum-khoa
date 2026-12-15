@@ -10,11 +10,14 @@
                 </p>
             </div>
             @auth
-                <a href="{{ route('questions.create') }}" class="btn-shine inline-flex items-center px-4.5 py-2 bg-white hover:bg-blue-50 text-blue-700 text-sm font-bold rounded-xl shadow-md hover:shadow-lg hover:scale-105 active:scale-95 transition-all shrink-0">
-                    <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
-                    </svg>
-                    Đăng bài
+                <a href="{{ route('questions.create') }}"
+                   class="btn-shine group inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-white/95 px-5 py-2.5 text-sm font-bold text-blue-700 ring-1 ring-white/80 shadow-[0_8px_20px_-4px_rgba(15,23,42,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-blue-800 hover:shadow-[0_12px_24px_-4px_rgba(15,23,42,0.35)] active:translate-y-0 shrink-0">
+                    <span class="inline-flex h-5 w-5 items-center justify-center rounded-full bg-blue-100 text-blue-700 transition-transform duration-200 group-hover:rotate-90 group-hover:bg-blue-600 group-hover:text-white">
+                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/>
+                        </svg>
+                    </span>
+                    <span>Đăng bài</span>
                 </a>
             @endauth
         </div>

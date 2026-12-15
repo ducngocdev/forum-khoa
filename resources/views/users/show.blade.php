@@ -304,6 +304,7 @@
           'accept' => 'Chấp nhận câu trả lời',
           'unaccept' => 'Bị bỏ chấp nhận',
           'content_removed' => 'Nội dung bị ẩn do vi phạm',
+          'content_restored' => 'Nội dung được khôi phục (hoàn điểm)',
         ];
       @endphp
       <div class="divide-y divide-gray-100">

@@ -29,7 +29,7 @@ class ForumFeedbackTest extends TestCase
         $this->post(route('answers.accept', $secondAnswer));
         $this->assertSame($secondAnswer->id, $question->fresh()->accepted_answer_id);
         $this->assertSame(0, $firstAuthor->fresh()->reputation);
-        $this->assertSame(15, $secondAuthor->fresh()->reputation);
+        $this->assertSame(10, $secondAuthor->fresh()->reputation);
 
         $this->post(route('answers.accept', $secondAnswer));
         $this->assertNull($question->fresh()->accepted_answer_id);
@@ -57,7 +57,7 @@ class ForumFeedbackTest extends TestCase
         ReputationService::give($author, 1, 'earned');
 
         VoteService::cast($voter, $question, -1);
-        $this->assertSame(-1, $author->fresh()->reputation);
+        $this->assertSame(-4, $author->fresh()->reputation);
         $this->assertSame(0, $author->fresh()->display_reputation);
 
         VoteService::cast($voter, $question, -1);
@@ -92,7 +92,7 @@ class ForumFeedbackTest extends TestCase
 
         $this->assertSame(1, $share->fresh()->score);
         $this->assertSame(1, $answer->fresh()->score);
-        $this->assertSame(15, $author->fresh()->reputation);
+        $this->assertSame(10, $author->fresh()->reputation);
         $this->assertDatabaseHas('votes', [
             'user_id' => $student->id,
             'votable_type' => Question::class,
@@ -140,7 +140,7 @@ class ForumFeedbackTest extends TestCase
         $answer = $this->createAnswer($question, $author);
 
         AcceptedAnswerService::toggle($question, $answer);
-        $this->assertSame(2, $asker->fresh()->reputation);
+        $this->assertSame(0, $asker->fresh()->reputation);
 
         AcceptedAnswerService::clearForUser($author);
         $author->delete();

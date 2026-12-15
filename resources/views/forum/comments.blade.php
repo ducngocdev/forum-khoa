@@ -31,12 +31,32 @@
     </div>
   @endforeach
   @auth
-    <button type="button" class="add-comment-link" data-comment-toggle>Thêm bình luận</button>
-    <form method="POST" action="{{ route('comments.store') }}" novalidate class="comment-form" data-comment-form hidden>@csrf
-      <input type="hidden" name="type" value="{{ $type }}"><input type="hidden" name="id" value="{{ $model->id }}">
-      <input name="body" required minlength="3" placeholder="Viết bình luận..." aria-label="Nội dung bình luận">
-      <button type="submit">Gửi</button>
-    </form>
+    <div class="comment-composer">
+      <button type="button" class="add-comment-link" data-comment-toggle aria-expanded="false" aria-controls="comment-form-{{ $type }}-{{ $model->id }}">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14m-7-7h14" />
+        </svg>
+        <span data-comment-toggle-label>Thêm bình luận</span>
+      </button>
+      <form id="comment-form-{{ $type }}-{{ $model->id }}" method="POST" action="{{ route('comments.store') }}" novalidate class="comment-form" data-comment-form hidden>
+        @csrf
+        <input type="hidden" name="type" value="{{ $type }}">
+        <input type="hidden" name="id" value="{{ $model->id }}">
+        <label class="sr-only" for="comment-body-{{ $type }}-{{ $model->id }}">Nội dung bình luận</label>
+        <textarea id="comment-body-{{ $type }}-{{ $model->id }}" name="body" required minlength="3" maxlength="1000"
+                  rows="3" placeholder="Chia sẻ suy nghĩ hoặc góp ý của bạn..." aria-describedby="comment-help-{{ $type }}-{{ $model->id }}"></textarea>
+        <div class="comment-form__footer">
+          <p id="comment-help-{{ $type }}-{{ $model->id }}" class="comment-form__hint">Từ 3 đến 1000 ký tự · Hãy trao đổi lịch sự.</p>
+          <button type="submit">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m22 2-7 20-4-9-9-4Z" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M22 2 11 13" />
+            </svg>
+            <span>Gửi bình luận</span>
+          </button>
+        </div>
+      </form>
+    </div>
   @endauth
 </section>
 
@@ -45,9 +65,12 @@
     document.addEventListener('click', function (event) {
       const trigger = event.target.closest('[data-comment-toggle]');
       if (trigger) {
-        const form = trigger.parentElement.querySelector('[data-comment-form]');
-        form.hidden = !form.hidden;
-        if (!form.hidden) form.querySelector('input[name="body"]').focus();
+        const form = trigger.closest('.comments-panel').querySelector('[data-comment-form]');
+        const isOpening = form.hidden;
+        form.hidden = !isOpening;
+        trigger.setAttribute('aria-expanded', String(isOpening));
+        trigger.querySelector('[data-comment-toggle-label]').textContent = isOpening ? 'Đóng biểu mẫu' : 'Thêm bình luận';
+        if (isOpening) form.querySelector('textarea[name="body"]').focus();
         return;
       }
 

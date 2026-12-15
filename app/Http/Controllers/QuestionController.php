@@ -101,9 +101,8 @@ class QuestionController extends Controller
             'post_type' => 'sometimes|in:question,share',
             'title' => 'required|string', 'body' => 'required|string',
             'subject_id' => 'nullable|exists:subjects,id', 'tags' => 'nullable|string|max:200',
-            'is_anonymous' => 'nullable|boolean',
-            'attachments' => 'nullable|array|max:6',
-            'attachments.*' => 'file|mimes:jpg,jpeg,png,gif,webp,mp4,webm,mov|max:51200',
+            'attachments' => 'nullable|array|max:10',
+            'attachments.*' => 'file|mimes:jpg,jpeg,png,gif,webp,mp4,webm,mov,m4v,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,zip,rar,7z|max:51200',
         ]);
 
         if (Forum::hasRecentDuplicate(Question::query(), $r->user()->id, 'title', $d['title'])) {
@@ -113,13 +112,7 @@ class QuestionController extends Controller
         }
 
         $attachments = $r->file('attachments', []);
-        foreach ($attachments as $file) {
-            if (str_starts_with((string) $file->getMimeType(), 'image/') && $file->getSize() > 5 * 1024 * 1024) {
-                throw ValidationException::withMessages([
-                    'attachments' => 'Mỗi ảnh được chọn không vượt quá 5 MB.',
-                ]);
-            }
-        }
+        $this->validateAttachments($attachments);
 
         $storedPaths = [];
         try {
@@ -130,21 +123,10 @@ class QuestionController extends Controller
                     'post_type' => $d['post_type'] ?? 'question',
                     'title' => $d['title'],
                     'body' => $d['body'],
-                    'is_anonymous' => $r->boolean('is_anonymous'),
+                    'is_anonymous' => false,
                 ]);
                 $this->syncTags($question, $d['tags'] ?? '');
-
-                foreach ($attachments as $file) {
-                    $path = $file->store('questions/' . $question->id, 'public');
-                    if ($path === false) {
-                        throw new RuntimeException('Không thể lưu tệp đính kèm.');
-                    }
-                    $storedPaths[] = $path;
-                    $question->media()->create([
-                        'path' => $path,
-                        'mime_type' => $file->getMimeType(),
-                    ]);
-                }
+                $this->storeQuestionAttachments($question, $attachments, $storedPaths);
 
                 return $question;
             });
@@ -180,9 +162,8 @@ class QuestionController extends Controller
             'body' => 'required|string',
             'subject_id' => 'nullable|exists:subjects,id',
             'tags' => 'nullable|string|max:200',
-            'is_anonymous' => 'nullable|boolean',
-            'attachments' => 'nullable|array|max:6',
-            'attachments.*' => 'file|mimes:jpg,jpeg,png,gif,webp,mp4,webm,mov|max:51200',
+            'attachments' => 'nullable|array|max:10',
+            'attachments.*' => 'file|mimes:jpg,jpeg,png,gif,webp,mp4,webm,mov,m4v,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,zip,rar,7z|max:51200',
             'remove_media_ids' => 'nullable|array',
             'remove_media_ids.*' => [
                 'integer',
@@ -194,14 +175,7 @@ class QuestionController extends Controller
         ]);
 
         $newAttachments = $r->file('attachments', []);
-
-        foreach ($newAttachments as $file) {
-            if (str_starts_with((string) $file->getMimeType(), 'image/') && $file->getSize() > 5 * 1024 * 1024) {
-                throw ValidationException::withMessages([
-                    'attachments' => 'Mỗi ảnh được chọn không vượt quá 5 MB.',
-                ]);
-            }
-        }
+        $this->validateAttachments($newAttachments);
 
         $storedPaths = [];
         $removedPaths = [];
@@ -218,9 +192,9 @@ class QuestionController extends Controller
                     ]);
                 }
 
-                if (($currentMediaCount - $removeCount + count($newAttachments)) > 6) {
+                if (($currentMediaCount - $removeCount + count($newAttachments)) > 10) {
                     throw ValidationException::withMessages([
-                        'attachments' => 'Tổng số tệp đính kèm không được vượt quá 6 tệp.',
+                        'attachments' => 'Tổng số tệp đính kèm không được vượt quá 10 tệp.',
                     ]);
                 }
 
@@ -229,7 +203,6 @@ class QuestionController extends Controller
                     'post_type' => $d['post_type'] ?? $question->post_type,
                     'title' => $d['title'],
                     'body' => $d['body'],
-                    'is_anonymous' => $r->has('is_anonymous') ? $r->boolean('is_anonymous') : $question->is_anonymous,
                 ]);
 
                 // Xoá các tệp đính kèm được chọn
@@ -245,17 +218,7 @@ class QuestionController extends Controller
                 $this->syncTags($lockedQuestion, $d['tags'] ?? '');
 
                 // Thêm tệp đính kèm mới
-                foreach ($newAttachments as $file) {
-                    $path = $file->store('questions/' . $lockedQuestion->id, 'public');
-                    if ($path === false) {
-                        throw new RuntimeException('Không thể lưu tệp đính kèm.');
-                    }
-                    $storedPaths[] = $path;
-                    $lockedQuestion->media()->create([
-                        'path' => $path,
-                        'mime_type' => $file->getMimeType(),
-                    ]);
-                }
+                $this->storeQuestionAttachments($lockedQuestion, $newAttachments, $storedPaths);
             });
         } catch (Throwable $exception) {
             Storage::disk('public')->delete($storedPaths);
@@ -290,7 +253,33 @@ class QuestionController extends Controller
         $visible = fn ($c) => $c->where('is_hidden', false)->with('user');
         $question->load(['comments' => $visible]);
         $answers->getCollection()->load(['comments' => $visible]);
-        return view('questions.show', compact('question', 'answers'));
+
+        $relatedQuestions = Question::query()
+            ->where('is_hidden', false)
+            ->where('id', '!=', $question->id)
+            ->when(
+                $question->subject_id,
+                fn ($query) => $query->where('subject_id', $question->subject_id),
+            )
+            ->with(['subject'])
+            ->withCount(['answers' => fn ($query) => $query->where('is_hidden', false)])
+            ->orderByDesc('score')
+            ->latest()
+            ->limit(4)
+            ->get();
+
+        if ($relatedQuestions->isEmpty() && $question->subject_id) {
+            $relatedQuestions = Question::query()
+                ->where('is_hidden', false)
+                ->where('id', '!=', $question->id)
+                ->with(['subject'])
+                ->withCount(['answers' => fn ($query) => $query->where('is_hidden', false)])
+                ->latest()
+                ->limit(4)
+                ->get();
+        }
+
+        return view('questions.show', compact('question', 'answers', 'relatedQuestions'));
     }
 
     /** Panel bình luận & thảo luận inline — trả về HTML fragment */
@@ -388,5 +377,51 @@ class QuestionController extends Controller
             'title' => $q->title,
             'url' => route('questions.show', $q),
         ]));
+    }
+
+    /**
+     * Validate per-type size limits for uploaded images, videos, and files.
+     *
+     * @param array<int, \Illuminate\Http\UploadedFile> $files
+     */
+    private function validateAttachments(array $files): void
+    {
+        foreach ($files as $file) {
+            $mime = (string) $file->getMimeType();
+            if (str_starts_with($mime, 'image/') && $file->getSize() > 10 * 1024 * 1024) {
+                throw ValidationException::withMessages([
+                    'attachments' => 'Mỗi ảnh được chọn không vượt quá 10 MB.',
+                ]);
+            }
+
+            if (! str_starts_with($mime, 'image/') && ! str_starts_with($mime, 'video/') && $file->getSize() > 20 * 1024 * 1024) {
+                throw ValidationException::withMessages([
+                    'attachments' => 'Mỗi tệp tài liệu được chọn không vượt quá 20 MB.',
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Store uploaded attachments on disk and record their metadata.
+     *
+     * @param array<int, \Illuminate\Http\UploadedFile> $files
+     * @param array<int, string> $storedPaths
+     */
+    private function storeQuestionAttachments(Question $question, array $files, array &$storedPaths): void
+    {
+        foreach ($files as $file) {
+            $path = $file->store('questions/' . $question->id, 'public');
+            if ($path === false) {
+                throw new RuntimeException('Không thể lưu tệp đính kèm.');
+            }
+
+            $storedPaths[] = $path;
+            $question->media()->create([
+                'path' => $path,
+                'mime_type' => $file->getMimeType() ?: 'application/octet-stream',
+                'original_name' => $file->getClientOriginalName(),
+            ]);
+        }
     }
 }

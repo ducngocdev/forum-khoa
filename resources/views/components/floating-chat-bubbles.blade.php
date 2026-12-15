@@ -198,6 +198,30 @@
         }
     },
 
+    async recallMessage(messageId) {
+        if (!window.confirm('Bạn có chắc muốn thu hồi tin nhắn này?')) return;
+
+        try {
+            const res = await fetch(`/chat/messages/${messageId}`, {
+                method: 'DELETE',
+                headers: {
+                    'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                    'Accept': 'application/json',
+                },
+            });
+            if (!res.ok) {
+                const error = await res.json().catch(() => ({}));
+                throw new Error(error.message || 'Không thể thu hồi tin nhắn.');
+            }
+            this.messages = this.messages.filter(message => message.id !== messageId);
+            this.chatError = '';
+            this.fetchConversations();
+        } catch (e) {
+            console.error(e);
+            this.chatError = e.message || 'Không thể thu hồi tin nhắn.';
+        }
+    },
+
     async loadOlderMessages() {
         if (!this.activePartner || !this.oldestMessageId || this.loadingOlderMessages) return;
         this.loadingOlderMessages = true;
@@ -738,6 +762,12 @@ class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3 pointer-events-
                                 </div>
                                 <div class="flex items-center gap-2 mt-1 px-1">
                                     <span class="text-[9px] text-gray-400 font-medium" x-text="m.created_at_human"></span>
+                                    <template x-if="m.is_mine">
+                                        <button type="button" @click.stop="recallMessage(m.id)"
+                                                class="text-[9px] text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors">
+                                            Thu hồi
+                                        </button>
+                                    </template>
                                     <template x-if="!m.is_mine && !m.is_reported">
                                         <button type="button" @click.stop="reportMessage(m.id)"
                                                 class="text-[9px] text-gray-400 hover:text-red-600 dark:hover:text-red-400">

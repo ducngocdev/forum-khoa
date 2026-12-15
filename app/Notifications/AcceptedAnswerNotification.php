@@ -29,7 +29,7 @@ class AcceptedAnswerNotification extends Notification
 
         return [
             'type' => 'accepted',
-            'title' => 'Câu trả lời của bạn được chấp nhận! (+15 điểm)',
+            'title' => 'Câu trả lời của bạn được chấp nhận! (+10 điểm)',
             'message' => $displayName . ' đã đánh dấu câu trả lời của bạn là câu trả lời đúng cho "' . Str::limit($this->question->title, 40) . '"',
             'user_id' => $canSeeAuthor ? $this->question->user->id : null,
             'user_name' => $displayName,

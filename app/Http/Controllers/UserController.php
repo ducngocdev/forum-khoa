@@ -26,7 +26,7 @@ class UserController extends Controller
         $acceptedAnswersCount = $user->answers()->where('is_hidden', false)
             ->whereHas('question', fn ($query) => $query->whereColumn('questions.accepted_answer_id', 'answers.id'))
             ->count();
-        $books = $user->books()->latest()->limit(6)->get();
+        $books = $user->books()->where('is_hidden', false)->latest()->limit(6)->get();
         $savedItems = collect();
         if (auth()->id() === $user->id) {
             $savedItems = $user->savedItems()

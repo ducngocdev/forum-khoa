@@ -375,4 +375,248 @@ class SectionThreeFeaturesTest extends TestCase
         $this->get('/storage/../../.env')
             ->assertNotFound();
     }
+
+    public function test_moderator_can_permanently_delete_withdrawn_direct_message_and_other_hidden_types(): void
+    {
+        $sender = User::factory()->create();
+        $receiver = User::factory()->create();
+        $moderator = User::factory()->create(['role' => 'moderator']);
+
+        $visibleMessage = \App\Models\DirectMessage::create([
+            'sender_id' => $sender->id,
+            'receiver_id' => $receiver->id,
+            'body' => 'Visible direct message',
+            'is_hidden' => false,
+        ]);
+
+        $hiddenMessage = \App\Models\DirectMessage::create([
+            'sender_id' => $sender->id,
+            'receiver_id' => $receiver->id,
+            'body' => 'Hidden direct message to delete',
+            'is_hidden' => true,
+        ]);
+
+        Report::create([
+            'reporter_id' => $receiver->id,
+            'reportable_type' => \App\Models\DirectMessage::class,
+            'reportable_id' => $hiddenMessage->id,
+            'reason' => 'Spam',
+            'status' => 'resolved',
+            'handled_by' => $moderator->id,
+        ]);
+
+        $this->actingAs($moderator)
+            ->get(route('moderation'))
+            ->assertOk()
+            ->assertSee('Xóa nhanh toàn bộ')
+            ->assertSee(route('moderation.hidden.destroy', ['type' => 'message', 'id' => $hiddenMessage->id]));
+
+        $this->actingAs($sender)
+            ->delete(route('moderation.hidden.destroy', ['type' => 'message', 'id' => $hiddenMessage->id]))
+            ->assertForbidden();
+
+        $this->actingAs($moderator)
+            ->delete(route('moderation.hidden.destroy', ['type' => 'message', 'id' => $visibleMessage->id]))
+            ->assertStatus(409);
+
+        $this->actingAs($moderator)
+            ->delete(route('moderation.hidden.destroy', ['type' => 'message', 'id' => $hiddenMessage->id]))
+            ->assertRedirect()
+            ->assertSessionHas('status', 'Đã xóa vĩnh viễn tin nhắn riêng đã thu hồi.');
+
+        $this->assertDatabaseMissing('direct_messages', ['id' => $hiddenMessage->id]);
+        $this->assertDatabaseHas('direct_messages', ['id' => $visibleMessage->id]);
+        $this->assertDatabaseMissing('reports', [
+            'reportable_type' => \App\Models\DirectMessage::class,
+            'reportable_id' => $hiddenMessage->id,
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_id' => $moderator->id,
+            'action' => 'moderation.deleted',
+            'target_id' => $hiddenMessage->id,
+        ]);
+    }
+
+    public function test_moderator_can_bulk_delete_all_withdrawn_content(): void
+    {
+        $author = User::factory()->create();
+        $receiver = User::factory()->create();
+        $moderator = User::factory()->create(['role' => 'moderator']);
+
+        $visibleQuestion = Question::create([
+            'user_id' => $author->id,
+            'title' => 'Visible question stays',
+            'body' => 'Visible body',
+            'is_hidden' => false,
+        ]);
+        $hiddenQuestion = Question::create([
+            'user_id' => $author->id,
+            'title' => 'Hidden question removed',
+            'body' => 'Hidden body',
+            'is_hidden' => true,
+        ]);
+        $hiddenAnswer = Answer::create([
+            'question_id' => $visibleQuestion->id,
+            'user_id' => $author->id,
+            'body' => 'Hidden answer removed',
+            'is_hidden' => true,
+        ]);
+        $hiddenComment = $visibleQuestion->comments()->create([
+            'user_id' => $author->id,
+            'body' => 'Hidden comment removed',
+            'is_hidden' => true,
+        ]);
+        $hiddenMessage = \App\Models\DirectMessage::create([
+            'sender_id' => $author->id,
+            'receiver_id' => $receiver->id,
+            'body' => 'Hidden message removed',
+            'is_hidden' => true,
+        ]);
+
+        $this->actingAs($author)
+            ->delete(route('moderation.hidden.destroyAll'))
+            ->assertForbidden();
+
+        $this->actingAs($moderator)
+            ->delete(route('moderation.hidden.destroyAll'))
+            ->assertRedirect()
+            ->assertSessionHas('status', 'Đã xóa vĩnh viễn toàn bộ 4 nội dung đã thu hồi.');
+
+        $this->assertDatabaseHas('questions', ['id' => $visibleQuestion->id]);
+        $this->assertDatabaseMissing('questions', ['id' => $hiddenQuestion->id]);
+        $this->assertDatabaseMissing('answers', ['id' => $hiddenAnswer->id]);
+        $this->assertDatabaseMissing('comments', ['id' => $hiddenComment->id]);
+        $this->assertDatabaseMissing('direct_messages', ['id' => $hiddenMessage->id]);
+    }
+
+    public function test_moderator_can_delete_individual_and_all_audit_logs(): void
+    {
+        $user = User::factory()->create();
+        $moderator = User::factory()->create(['role' => 'moderator']);
+
+        $firstLog = \App\Models\AuditLog::record($moderator, 'moderation.deleted', null, 'Log 1', 'Reason 1');
+        $secondLog = \App\Models\AuditLog::record($moderator, 'moderation.hidden', null, 'Log 2', 'Reason 2');
+        $otherLog = \App\Models\AuditLog::record($moderator, 'role.changed', null, 'Non moderation log', 'Role change');
+
+        $this->actingAs($moderator)
+            ->get(route('moderation'))
+            ->assertOk()
+            ->assertSee(route('moderation.auditLogs.destroyAll'))
+            ->assertSee(route('moderation.auditLogs.destroy', $firstLog));
+
+        $this->actingAs($user)
+            ->delete(route('moderation.auditLogs.destroy', $firstLog))
+            ->assertForbidden();
+
+        $this->actingAs($moderator)
+            ->delete(route('moderation.auditLogs.destroy', $otherLog))
+            ->assertNotFound();
+
+        $this->actingAs($moderator)
+            ->delete(route('moderation.auditLogs.destroy', $firstLog))
+            ->assertRedirect()
+            ->assertSessionHas('status', 'Đã xóa nhật ký kiểm duyệt.');
+
+        $this->assertDatabaseMissing('audit_logs', ['id' => $firstLog->id]);
+        $this->assertDatabaseHas('audit_logs', ['id' => $secondLog->id]);
+
+        $this->actingAs($moderator)
+            ->delete(route('moderation.auditLogs.destroyAll'))
+            ->assertRedirect()
+            ->assertSessionHas('status', 'Đã xóa vĩnh viễn toàn bộ 1 nhật ký kiểm duyệt.');
+
+        $this->assertDatabaseMissing('audit_logs', ['id' => $secondLog->id]);
+        $this->assertDatabaseHas('audit_logs', ['id' => $otherLog->id]);
+    }
+
+    public function test_owner_or_moderator_can_withdraw_restore_and_permanently_delete_a_book(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $moderator = User::factory()->create(['role' => 'moderator']);
+
+        $book = \App\Models\Book::create([
+            'user_id' => $owner->id,
+            'title' => 'Giáo trình Laravel cơ bản',
+            'author' => 'Nguyễn Văn A',
+            'condition' => 'good',
+            'price' => 50000,
+            'type' => 'sale',
+            'status' => 'available',
+        ]);
+
+        $this->actingAs($other)
+            ->post(route('books.withdraw', $book))
+            ->assertForbidden();
+
+        $this->actingAs($owner)
+            ->post(route('books.withdraw', $book))
+            ->assertRedirect(route('books.index'))
+            ->assertSessionHas('status', 'book-withdrawn');
+
+        $this->assertTrue($book->fresh()->is_hidden);
+
+        $this->actingAs($owner)
+            ->get(route('books.index'))
+            ->assertOk()
+            ->assertDontSee($book->title);
+
+        $this->actingAs($moderator)
+            ->get(route('moderation'))
+            ->assertOk()
+            ->assertSee('Bài đăng sách')
+            ->assertSee($book->title);
+
+        $this->actingAs($moderator)
+            ->post(route('moderation.restore', ['type' => 'book', 'id' => $book->id]))
+            ->assertRedirect();
+
+        $this->assertFalse($book->fresh()->is_hidden);
+
+        $this->actingAs($moderator)
+            ->post(route('books.withdraw', $book))
+            ->assertRedirect(route('books.index'));
+
+        $this->actingAs($moderator)
+            ->delete(route('moderation.hidden.destroy', ['type' => 'book', 'id' => $book->id]))
+            ->assertRedirect()
+            ->assertSessionHas('status', 'Đã xóa vĩnh viễn bài đăng sách đã thu hồi.');
+
+        $this->assertDatabaseMissing('books', ['id' => $book->id]);
+    }
+
+    public function test_user_can_upload_multiple_images_video_and_document_files(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+
+        $image1 = \Illuminate\Http\UploadedFile::fake()->create('photo1.png', 100, 'image/png');
+        $image2 = \Illuminate\Http\UploadedFile::fake()->create('photo2.jpg', 100, 'image/jpeg');
+        $video = \Illuminate\Http\UploadedFile::fake()->create('demo.mp4', 200, 'video/mp4');
+        $pdf = \Illuminate\Http\UploadedFile::fake()->create('de_cuong_mon_hoc.pdf', 150, 'application/pdf');
+        $txt = \Illuminate\Http\UploadedFile::fake()->create('ghi_chu.txt', 10, 'text/plain');
+
+        $response = $this->actingAs($user)->post(route('questions.store'), [
+            'post_type' => 'share',
+            'title' => 'Bài đăng có nhiều ảnh, video và tài liệu',
+            'body' => 'Nội dung chi tiết kèm nhiều tệp đính kèm.',
+            'attachments' => [$image1, $image2, $video, $pdf, $txt],
+        ]);
+
+        $question = Question::where('title', 'Bài đăng có nhiều ảnh, video và tài liệu')->firstOrFail();
+        $response->assertRedirect(route('questions.show', $question));
+
+        $this->assertCount(5, $question->media);
+        $this->assertDatabaseHas('question_media', [
+            'question_id' => $question->id,
+            'original_name' => 'de_cuong_mon_hoc.pdf',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('questions.show', $question))
+            ->assertOk()
+            ->assertSee('de_cuong_mon_hoc.pdf')
+            ->assertSee('ghi_chu.txt')
+            ->assertSee('Tải về ↓');
+    }
 }

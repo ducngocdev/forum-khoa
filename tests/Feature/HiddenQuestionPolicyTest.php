@@ -79,8 +79,8 @@ class HiddenQuestionPolicyTest extends TestCase
             'body' => 'An accepted answer with enough detail for the test.',
         ]);
         $question->update(['accepted_answer_id' => $answer->id]);
-        $answerAuthor->update(['reputation' => 15]);
-        $questionAuthor->update(['reputation' => 2]);
+        $answerAuthor->update(['reputation' => 10]);
+        $questionAuthor->update(['reputation' => 0]);
         $report = Report::create([
             'reporter_id' => $reporter->id,
             'reportable_type' => Question::class,

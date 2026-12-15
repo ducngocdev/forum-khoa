@@ -81,31 +81,19 @@
             <p class="mt-1.5 text-xs text-gray-500">Hỗ trợ đầy đủ cú pháp Markdown và khối mã nguồn.</p>
           </div>
 
-          <div class="rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/50 p-4">
-            <label class="flex items-start gap-3 cursor-pointer">
-              <input type="checkbox" name="is_anonymous" value="1" @checked(old('is_anonymous', $question->is_anonymous)) class="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
-              <div>
-                <span class="text-sm font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
-                  <span>🎭</span> Đăng bài ẩn danh
-                </span>
-                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                  Tên và thông tin của bạn sẽ được ẩn thành "Sinh viên ẩn danh" đối với các bạn học khác. Giảng viên và Ban quản trị vẫn có thể xem danh tính để đảm bảo chuẩn mực cộng đồng.
-                </p>
-              </div>
-            </label>
-          </div>
-
           @if($question->media->isNotEmpty())
             <div class="rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-800/60 p-4">
               <p class="text-sm font-bold text-gray-800 dark:text-gray-200 mb-2">Tệp đính kèm hiện tại (tích chọn để xóa):</p>
               <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 @foreach($question->media as $media)
                   <label class="relative flex flex-col items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-2.5 cursor-pointer hover:border-red-400 transition">
-                    <div class="relative w-full aspect-video rounded overflow-hidden bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
-                      @if(str_starts_with($media->mime_type, 'image/'))
+                    <div class="relative w-full aspect-video rounded overflow-hidden bg-gray-100 dark:bg-gray-800 flex items-center justify-center p-2 text-center">
+                      @if($media->is_image)
                         <img src="{{ asset('storage/' . $media->path) }}" alt="" class="w-full h-full object-cover">
-                      @else
+                      @elseif($media->is_video)
                         <span class="text-xs font-semibold text-gray-600 dark:text-gray-400">▶ Video</span>
+                      @else
+                        <span class="text-xs font-semibold text-blue-700 dark:text-blue-300 truncate max-w-full" title="{{ $media->display_name }}">📄 {{ $media->display_name }}</span>
                       @endif
                     </div>
                     <div class="flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400 font-medium w-full">
@@ -118,20 +106,10 @@
             </div>
           @endif
 
-          <div>
-            <div class="mb-2 flex items-center justify-between gap-3">
-              <div>
-                <label for="question-attachments" class="question-field-label mb-0">Thêm ảnh hoặc video mới</label>
-                <p class="mt-1 text-xs text-gray-500">Tối đa 6 tệp tổng cộng · ảnh 5 MB/tệp · video 50 MB/tệp</p>
-              </div>
-              <label for="question-attachments" class="question-media-picker">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" stroke-width="1.7"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path d="m21 15-5-5L5 21" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                Chọn tệp
-              </label>
-            </div>
-            <input id="question-attachments" name="attachments[]" type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/webm,video/quicktime" class="sr-only">
-            <div data-attachment-preview class="question-attachment-preview" aria-live="polite"></div>
-          </div>
+          @include('questions.partials.attachment-picker', [
+            'label' => 'Thêm ảnh, video hoặc tệp mới',
+            'maxFiles' => 10,
+          ])
 
           <div class="flex flex-col-reverse items-stretch justify-between gap-3 border-t border-gray-200/80 dark:border-gray-700/80 pt-5 sm:flex-row sm:items-center">
             <a href="{{ route('questions.show', $question) }}" class="text-center text-sm font-semibold text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 transition sm:text-left">Hủy chỉnh sửa</a>
@@ -144,43 +122,4 @@
       </div>
     </div>
   </div>
-
-  <script>
-    (() => {
-      const attachmentInput = document.getElementById('question-attachments');
-      const preview = document.querySelector('[data-attachment-preview]');
-      attachmentInput.addEventListener('change', () => {
-        preview.replaceChildren();
-        const files = Array.from(attachmentInput.files || []);
-        if (files.length > 6) {
-          attachmentInput.setCustomValidity('Bạn chỉ có thể đính kèm tối đa 6 tệp.');
-          attachmentInput.reportValidity();
-          attachmentInput.value = '';
-          return;
-        }
-        attachmentInput.setCustomValidity('');
-        files.forEach((file) => {
-          const item = document.createElement('div');
-          item.className = 'question-attachment-preview__item';
-          if (file.type.startsWith('image/')) {
-            const image = document.createElement('img');
-            image.src = URL.createObjectURL(file);
-            image.alt = '';
-            image.onload = () => URL.revokeObjectURL(image.src);
-            item.appendChild(image);
-          } else {
-            const video = document.createElement('span');
-            video.className = 'question-attachment-preview__video';
-            video.textContent = '▶ Video';
-            item.appendChild(video);
-          }
-          const name = document.createElement('span');
-          name.textContent = file.name;
-          name.title = file.name;
-          item.appendChild(name);
-          preview.appendChild(item);
-        });
-      });
-    })();
-  </script>
 </x-app-layout>

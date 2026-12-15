@@ -28,8 +28,7 @@ class AcceptedAnswerService
 
             $question->update(['accepted_answer_id' => $answer->id, 'accepted_at' => now()]);
             if ($answer->user_id !== $asker->id) {
-                ReputationService::give($answer->user, 15, 'accepted', $answer);
-                ReputationService::give($asker, 2, 'accept', $answer);
+                ReputationService::give($answer->user, 10, 'accepted', $answer);
                 $answer->user->notify(new \App\Notifications\AcceptedAnswerNotification($answer, $question));
             }
         });
@@ -66,8 +65,7 @@ class AcceptedAnswerService
             ]);
 
             if ($answer->user_id !== $question->user_id) {
-                ReputationService::give($answer->user, 15, 'accepted', $answer);
-                ReputationService::give($question->user, 2, 'accept', $answer);
+                ReputationService::give($answer->user, 10, 'accepted', $answer);
                 $answer->user->notify(new \App\Notifications\AcceptedAnswerNotification($answer, $question));
             }
 
@@ -100,14 +98,13 @@ class AcceptedAnswerService
             return;
         }
 
-        ReputationService::give($answer->user, -15, 'unaccept', $answer);
-        ReputationService::give($asker, -2, 'unaccept', $answer);
+        ReputationService::give($answer->user, -10, 'unaccept', $answer);
 
         if ($notify && $question) {
             $title = Str::limit($question->title, 45);
             $answer->user->notify(new ForumActivityNotification(
                 'reputation_deducted',
-                'Câu trả lời bị bỏ chấp nhận (−15 điểm)',
+                'Câu trả lời bị bỏ chấp nhận (−10 điểm)',
                 "Câu trả lời của bạn cho \"{$title}\" không còn được đánh dấu là đáp án chuẩn.",
                 route('questions.show', $question) . '#answer-' . $answer->id
             ));

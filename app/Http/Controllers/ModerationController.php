@@ -1,12 +1,13 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Answer, AuditLog, Comment, DirectMessage, ModerationAppeal, Question, Report, Vote};
+use App\Models\{Answer, AuditLog, Book, Comment, DirectMessage, Question, Report, User, Vote};
 use App\Notifications\ForumActivityNotification;
 use App\Services\{AcceptedAnswerService, ReputationService};
 use App\Support\Forum;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\{DB, File};
 use Illuminate\Support\Str;
 
 class ModerationController extends Controller
@@ -17,16 +18,13 @@ class ModerationController extends Controller
     {
         $this->guard($r);
         $reports = Report::with(['reporter', 'reportable.user'])->where('status', 'pending')->latest()->paginate(20);
-        $appeals = ModerationAppeal::with(['user', 'appealable.user', 'moderationLog.actor'])
-            ->where('status', 'pending')
-            ->latest()
-            ->paginate(20, ['*'], 'appeals_page');
         $suspicious = Vote::with(['user', 'votable.user'])->where('is_suspicious', true)->latest()->limit(20)->get();
 
         $hiddenQuestions = Question::with('user')->where('is_hidden', true)->latest('updated_at')->limit(15)->get();
         $hiddenAnswers = Answer::with(['user', 'question'])->where('is_hidden', true)->latest('updated_at')->limit(15)->get();
         $hiddenComments = Comment::with('user')->where('is_hidden', true)->latest('updated_at')->limit(15)->get();
         $hiddenMessages = DirectMessage::with('user')->where('is_hidden', true)->latest('updated_at')->limit(15)->get();
+        $hiddenBooks = Book::with('user')->where('is_hidden', true)->latest('updated_at')->limit(15)->get();
 
         $auditLogs = AuditLog::with('actor')
             ->where('action', 'like', 'moderation.%')
@@ -36,12 +34,12 @@ class ModerationController extends Controller
 
         return view('moderation.index', compact(
             'reports',
-            'appeals',
             'suspicious',
             'hiddenQuestions',
             'hiddenAnswers',
             'hiddenComments',
             'hiddenMessages',
+            'hiddenBooks',
             'auditLogs'
         ));
     }
@@ -78,7 +76,7 @@ class ModerationController extends Controller
                         'content_removed',
                         "{$label} của bạn bị ẩn do vi phạm",
                         "{$label} \"{$excerpt}\" đã bị kiểm duyệt viên ẩn{$pointsMessage}.",
-                        route('appeals.index')
+                        route('notifications.index')
                     ));
 
                     AuditLog::record(
@@ -130,16 +128,91 @@ class ModerationController extends Controller
         $this->guard($r);
 
         DB::transaction(function () use ($r, $question) {
-            $question = Question::query()->lockForUpdate()->findOrFail($question->id);
-            abort_unless($question->is_hidden, 409);
+            $lockedQuestion = Question::query()->lockForUpdate()->findOrFail($question->id);
+            abort_unless($lockedQuestion->is_hidden, 409);
 
-            if ($question->acceptedAnswer) {
-                AcceptedAnswerService::clearForAnswer($question->acceptedAnswer, false);
+            $this->deleteHiddenTarget($r->user(), $lockedQuestion);
+        });
+
+        return back()->with('status', 'Đã xóa vĩnh viễn bài đã thu hồi.');
+    }
+
+    public function destroyHidden(Request $r, string $type, int $id)
+    {
+        $this->guard($r);
+        $target = Forum::resolve($type, $id);
+
+        $label = DB::transaction(function () use ($r, $target) {
+            $lockedTarget = $target::query()->lockForUpdate()->findOrFail($target->getKey());
+            abort_unless($lockedTarget->is_hidden, 409);
+
+            return $this->deleteHiddenTarget($r->user(), $lockedTarget);
+        });
+
+        return back()->with('status', "Đã xóa vĩnh viễn {$label} đã thu hồi.");
+    }
+
+    public function destroyAllHidden(Request $r)
+    {
+        $this->guard($r);
+
+        $deletedCount = DB::transaction(function () use ($r) {
+            $count = 0;
+
+            foreach ([Question::class, Answer::class, Comment::class, DirectMessage::class, Book::class] as $modelClass) {
+                $items = $modelClass::query()
+                    ->where('is_hidden', true)
+                    ->lockForUpdate()
+                    ->get();
+
+                foreach ($items as $item) {
+                    $this->deleteHiddenTarget($r->user(), $item);
+                    $count++;
+                }
             }
 
-            $answerIds = Answer::where('question_id', $question->id)->lockForUpdate()->pluck('id')->all();
-            $commentQuery = Comment::where('commentable_type', $question->getMorphClass())
-                ->where('commentable_id', $question->id);
+            return $count;
+        });
+
+        if ($deletedCount === 0) {
+            return back()->with('status', 'Hiện không có nội dung đã thu hồi nào để xóa.');
+        }
+
+        return back()->with('status', "Đã xóa vĩnh viễn toàn bộ {$deletedCount} nội dung đã thu hồi.");
+    }
+
+    public function destroyAuditLog(Request $r, AuditLog $auditLog)
+    {
+        $this->guard($r);
+        abort_unless(str_starts_with((string) $auditLog->action, 'moderation.'), 404);
+
+        $auditLog->delete();
+
+        return back()->with('status', 'Đã xóa nhật ký kiểm duyệt.');
+    }
+
+    public function destroyAllAuditLogs(Request $r)
+    {
+        $this->guard($r);
+
+        $deletedCount = AuditLog::where('action', 'like', 'moderation.%')->delete();
+        if ($deletedCount === 0) {
+            return back()->with('status', 'Hiện không có nhật ký kiểm duyệt nào để xóa.');
+        }
+
+        return back()->with('status', "Đã xóa vĩnh viễn toàn bộ {$deletedCount} nhật ký kiểm duyệt.");
+    }
+
+    private function deleteHiddenTarget(User $actor, Model $target): string
+    {
+        if ($target instanceof Question) {
+            if ($target->acceptedAnswer) {
+                AcceptedAnswerService::clearForAnswer($target->acceptedAnswer, false);
+            }
+
+            $answerIds = Answer::where('question_id', $target->id)->lockForUpdate()->pluck('id')->all();
+            $commentQuery = Comment::where('commentable_type', $target->getMorphClass())
+                ->where('commentable_id', $target->id);
             if ($answerIds) {
                 $commentQuery->orWhere(fn ($query) => $query
                     ->where('commentable_type', (new Answer())->getMorphClass())
@@ -147,125 +220,126 @@ class ModerationController extends Controller
             }
             $commentIds = $commentQuery->lockForUpdate()->pluck('id')->all();
 
-            foreach ([
-                [$question->getMorphClass(), [$question->id]],
+            $this->deleteMorphRelations([
+                [$target->getMorphClass(), [$target->id]],
                 [(new Answer())->getMorphClass(), $answerIds],
                 [(new Comment())->getMorphClass(), $commentIds],
-            ] as [$type, $ids]) {
-                if (! $ids) {
-                    continue;
-                }
+            ]);
 
-                Vote::where('votable_type', $type)->whereIn('votable_id', $ids)->delete();
-                Report::where('reportable_type', $type)->whereIn('reportable_id', $ids)->delete();
+            $target->media()->get()->each(fn ($media) => $media->delete());
+            if ($commentIds) {
+                Comment::whereIn('id', $commentIds)->delete();
             }
 
-            $question->media()->get()->each(fn ($media) => $media->delete());
-            Comment::whereIn('id', $commentIds)->delete();
             AuditLog::record(
-                $r->user(),
+                $actor,
                 'moderation.deleted',
-                $question,
-                'Bài đã thu hồi: ' . $question->title,
+                $target,
+                'Bài đã thu hồi: ' . $target->title,
                 'Xóa vĩnh viễn bài đã thu hồi.'
             );
-            $question->delete();
-        });
+            $target->delete();
 
-        return back()->with('status', 'Đã xóa vĩnh viễn bài đã thu hồi.');
-    }
+            return 'bài viết';
+        }
 
-    public function approveAppeal(Request $r, ModerationAppeal $appeal)
-    {
-        $this->guard($r);
-        $data = $r->validate(['decision_reason' => ['required', 'string', 'min:10', 'max:2000']]);
+        if ($target instanceof Answer) {
+            AcceptedAnswerService::clearForAnswer($target, false);
 
-        DB::transaction(function () use ($r, $appeal, $data) {
-            $appeal = ModerationAppeal::query()->lockForUpdate()->findOrFail($appeal->id);
-            abort_unless($appeal->status === 'pending', 409);
+            $commentIds = Comment::where('commentable_type', $target->getMorphClass())
+                ->where('commentable_id', $target->id)
+                ->lockForUpdate()
+                ->pluck('id')
+                ->all();
 
-            $target = $appeal->appealable;
-            abort_unless($target, 404);
+            $this->deleteMorphRelations([
+                [$target->getMorphClass(), [$target->id]],
+                [(new Comment())->getMorphClass(), $commentIds],
+            ]);
 
-            $lockedTarget = $target::query()->lockForUpdate()->findOrFail($target->getKey());
-            $hideLog = $this->currentModerationHide($lockedTarget);
-            abort_unless(
-                $hideLog && $hideLog->id === $appeal->moderation_log_id,
-                409,
-                'Quyết định kiểm duyệt đã thay đổi; khiếu nại này không còn áp dụng.'
+            if ($commentIds) {
+                Comment::whereIn('id', $commentIds)->delete();
+            }
+
+            AuditLog::record(
+                $actor,
+                'moderation.deleted',
+                $target,
+                'Câu trả lời đã thu hồi: ' . Str::limit(strip_tags((string) $target->body), 80),
+                'Xóa vĩnh viễn câu trả lời đã thu hồi.'
             );
-            abort_if($hideLog->actor_id === $r->user()->id, 403);
-            abort_unless($this->restoreTarget($r->user(), $lockedTarget, $data['decision_reason']), 409);
+            $target->delete();
 
-            $appeal->update([
-                'status' => 'approved',
-                'handled_by' => $r->user()->id,
-                'decision_reason' => $data['decision_reason'],
+            return 'câu trả lời';
+        }
+
+        if ($target instanceof Comment) {
+            $this->deleteMorphRelations([
+                [$target->getMorphClass(), [$target->id]],
             ]);
 
             AuditLog::record(
-                $r->user(),
-                'moderation.appeal_approved',
-                $lockedTarget,
-                'Khiếu nại #' . $appeal->id,
-                $data['decision_reason'],
-                ['appeal_id' => $appeal->id]
+                $actor,
+                'moderation.deleted',
+                $target,
+                'Bình luận đã thu hồi: ' . Str::limit(strip_tags((string) $target->body), 80),
+                'Xóa vĩnh viễn bình luận đã thu hồi.'
             );
+            $target->delete();
 
-            $appeal->user?->notify(new ForumActivityNotification(
-                'appeal_approved',
-                'Khiếu nại của bạn được chấp nhận',
-                'Nội dung đã được khôi phục và khoản phạt uy tín liên quan đã được hoàn lại nếu có.',
-                route('appeals.index')
-            ));
-        });
+            return 'bình luận';
+        }
 
-        return back()->with('status', 'Đã chấp nhận khiếu nại, khôi phục nội dung và hoàn khoản phạt uy tín nếu có.');
-    }
-
-    public function rejectAppeal(Request $r, ModerationAppeal $appeal)
-    {
-        $this->guard($r);
-        $data = $r->validate(['decision_reason' => ['required', 'string', 'min:10', 'max:2000']]);
-
-        DB::transaction(function () use ($r, $appeal, $data) {
-            $appeal = ModerationAppeal::query()->lockForUpdate()->findOrFail($appeal->id);
-            abort_unless($appeal->status === 'pending', 409);
-            $target = $appeal->appealable;
-            abort_unless($target, 404);
-            $lockedTarget = $target::query()->lockForUpdate()->findOrFail($target->getKey());
-            $hideLog = $this->currentModerationHide($lockedTarget);
-            abort_unless(
-                $hideLog && $hideLog->id === $appeal->moderation_log_id,
-                409,
-                'Quyết định kiểm duyệt đã thay đổi; khiếu nại này không còn áp dụng.'
-            );
-            abort_if($hideLog->actor_id === $r->user()->id, 403);
-
-            $appeal->update([
-                'status' => 'rejected',
-                'handled_by' => $r->user()->id,
-                'decision_reason' => $data['decision_reason'],
-            ]);
+        if ($target instanceof DirectMessage) {
+            Report::where('reportable_type', $target->getMorphClass())
+                ->where('reportable_id', $target->id)
+                ->delete();
 
             AuditLog::record(
-                $r->user(),
-                'moderation.appeal_rejected',
-                $lockedTarget,
-                'Khiếu nại #' . $appeal->id,
-                $data['decision_reason'],
-                ['appeal_id' => $appeal->id]
+                $actor,
+                'moderation.deleted',
+                $target,
+                'Tin nhắn riêng đã thu hồi: ' . Str::limit(strip_tags((string) $target->body), 80),
+                'Xóa vĩnh viễn tin nhắn đã thu hồi.'
             );
+            $target->delete();
 
-            $appeal->user?->notify(new ForumActivityNotification(
-                'appeal_rejected',
-                'Khiếu nại của bạn đã được xem xét',
-                $data['decision_reason'],
-                route('appeals.index')
-            ));
-        });
+            return 'tin nhắn riêng';
+        }
 
-        return back()->with('status', 'Đã từ chối khiếu nại và lưu lý do xử lý.');
+        if ($target instanceof Book) {
+            $imagePath = $target->image_path;
+            AuditLog::record(
+                $actor,
+                'moderation.deleted',
+                $target,
+                'Bài đăng sách đã thu hồi: ' . Str::limit($target->title, 80),
+                'Xóa vĩnh viễn bài đăng sách đã thu hồi.'
+            );
+            $target->delete();
+            if ($imagePath) {
+                File::delete(storage_path('app/public/' . $imagePath));
+            }
+
+            return 'bài đăng sách';
+        }
+
+        abort(404);
+    }
+
+    /**
+     * @param array<int, array{0: string, 1: array<int, int>}> $targets
+     */
+    private function deleteMorphRelations(array $targets): void
+    {
+        foreach ($targets as [$type, $ids]) {
+            if (! $ids) {
+                continue;
+            }
+
+            Vote::where('votable_type', $type)->whereIn('votable_id', $ids)->delete();
+            Report::where('reportable_type', $type)->whereIn('reportable_id', $ids)->delete();
+        }
     }
 
     private function restoreTarget(\App\Models\User $actor, \Illuminate\Database\Eloquent\Model $target, string $reason): bool
@@ -312,11 +386,15 @@ class ModerationController extends Controller
             ? 'Bài viết'
             : ($target instanceof Answer
                 ? 'Câu trả lời'
-                : ($target instanceof DirectMessage ? 'Tin nhắn riêng' : 'Bình luận'));
-        $excerpt = Str::limit(strip_tags((string) ($target instanceof Question ? $target->title : $target->body)), 45);
+                : ($target instanceof DirectMessage
+                    ? 'Tin nhắn riêng'
+                    : ($target instanceof Book ? 'Bài đăng sách' : 'Bình luận')));
+        $excerpt = Str::limit(strip_tags((string) ($target instanceof Question || $target instanceof Book ? $target->title : $target->body)), 45);
         $url = $target instanceof Question
             ? route('questions.show', $target)
-            : ($target instanceof Answer ? route('questions.show', $target->question_id) . '#answer-' . $target->id : route('appeals.index'));
+            : ($target instanceof Answer
+                ? route('questions.show', $target->question_id) . '#answer-' . $target->id
+                : ($target instanceof Book ? route('books.index') : route('notifications.index')));
 
         $target->user?->notify(new ForumActivityNotification(
             'content_restored',

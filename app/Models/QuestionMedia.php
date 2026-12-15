@@ -21,6 +21,16 @@ class QuestionMedia extends Model
 
     public function getIsVideoAttribute(): bool
     {
-        return str_starts_with($this->mime_type, 'video/');
+        return str_starts_with((string) $this->mime_type, 'video/');
+    }
+
+    public function getIsImageAttribute(): bool
+    {
+        return str_starts_with((string) $this->mime_type, 'image/');
+    }
+
+    public function getDisplayNameAttribute(): string
+    {
+        return $this->original_name ?: basename((string) $this->path);
     }
 }

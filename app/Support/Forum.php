@@ -1,7 +1,7 @@
 <?php
 namespace App\Support;
 
-use App\Models\{Answer, Comment, DirectMessage, Question};
+use App\Models\{Answer, Book, Comment, DirectMessage, Question};
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -15,6 +15,7 @@ class Forum
         'answer' => Answer::class,
         'comment' => Comment::class,
         'message' => DirectMessage::class,
+        'book' => Book::class,
     ];
 
     public static function resolve(string $type, int $id)

@@ -143,11 +143,7 @@ class VoteService
 
     private static function points(Model $m, int $value): int
     {
-        if ($value < 0) {
-            return -2;
-        }
-
-        return $m instanceof Answer ? 10 : 5;
+        return $value > 0 ? 5 : -5;
     }
 
     private static function looksLikeRing(User $voter, User $author): bool

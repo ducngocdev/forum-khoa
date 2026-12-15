@@ -149,6 +149,85 @@ document.addEventListener('submit', async (event) => {
 
 document.addEventListener('submit', async (event) => {
     const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.matches('form[data-accept-form]')) return;
+
+    const button = form.querySelector('button[type="submit"]');
+    if (!(button instanceof HTMLButtonElement)) return;
+
+    event.preventDefault();
+    if (form.dataset.submitting === 'true') return;
+
+    form.dataset.submitting = 'true';
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+
+    try {
+        const response = await fetch(form.action, {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: new FormData(form),
+            credentials: 'same-origin',
+        });
+
+        const result = await response.json();
+        if (!response.ok || !('accepted_answer_id' in result)) {
+            throw new Error(result.message || 'Không thể cập nhật đáp án đúng.');
+        }
+
+        const acceptedId = result.accepted_answer_id !== null ? String(result.accepted_answer_id) : null;
+
+        document.querySelectorAll('form[data-accept-form]').forEach((acceptForm) => {
+            const isAccepted = acceptedId !== null && acceptForm.dataset.answerId === acceptedId;
+            const acceptBtn = acceptForm.querySelector('.post-accept-pill');
+            const acceptLabel = acceptForm.querySelector('[data-accept-label]');
+            const card = acceptForm.closest('.post-card');
+            const contentWrap = card?.querySelector('.post-content-wrap');
+
+            card?.classList.toggle('post-card--accepted', isAccepted);
+            contentWrap?.classList.toggle('is-accepted', isAccepted);
+            if (acceptBtn) {
+                acceptBtn.classList.toggle('is-accepted', isAccepted);
+                acceptBtn.setAttribute('aria-pressed', String(isAccepted));
+                acceptBtn.setAttribute(
+                    'aria-label',
+                    isAccepted ? 'Bỏ chọn đáp án đúng' : 'Chọn câu trả lời này làm đáp án đúng',
+                );
+                acceptBtn.setAttribute(
+                    'title',
+                    isAccepted
+                        ? 'Bỏ đánh dấu câu trả lời này là đáp án đúng'
+                        : 'Đánh dấu câu trả lời này là đáp án đúng cho câu hỏi của bạn.',
+                );
+            }
+            if (acceptLabel) {
+                acceptLabel.textContent = isAccepted ? 'Đã chọn đáp án' : 'Chọn đáp án đúng';
+            }
+        });
+
+        const resolvedBadge = document.querySelector('[data-answers-resolved-badge]');
+        if (resolvedBadge instanceof HTMLElement) {
+            resolvedBadge.hidden = acceptedId === null;
+        }
+        const subtitle = document.querySelector('[data-answers-subtitle]');
+        if (subtitle instanceof HTMLElement) {
+            subtitle.textContent = acceptedId !== null
+                ? 'Đã có câu trả lời được chấp nhận'
+                : 'Cùng trao đổi và chia sẻ lời giải';
+        }
+    } catch (error) {
+        console.error(error);
+    } finally {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+        delete form.dataset.submitting;
+    }
+});
+
+document.addEventListener('submit', async (event) => {
+    const form = event.target;
     if (!(form instanceof HTMLFormElement) || !form.matches('form[data-bookmark-form]')) return;
 
     const button = form.querySelector('button[type="submit"]');

@@ -139,25 +139,20 @@ class TeacherAndQuestionEnhancementTest extends TestCase
         $this->assertTrue($posPinned !== false && $posNormal !== false && $posPinned < $posNormal);
     }
 
-    public function test_anonymous_questioning(): void
+    public function test_legacy_anonymous_questions_remain_private(): void
     {
         $author = User::factory()->create(['name' => 'Nguyễn Văn Ẩn']);
         $otherStudent = User::factory()->create(['name' => 'Trần Thị Bạn Học', 'role' => 'student']);
         $teacher = User::factory()->create(['name' => 'Thầy Giáo Viên', 'role' => 'teacher']);
         $bannedTeacher = User::factory()->create(['role' => 'teacher', 'is_banned' => true]);
 
-        // Author creates an anonymous question
-        $createResponse = $this->actingAs($author)->post(route('questions.store'), [
+        $question = Question::create([
+            'user_id' => $author->id,
             'title' => 'Em muốn hỏi về con trỏ trong ngôn ngữ lập trình C++',
             'body' => 'Em chưa hiểu rõ về toán tử giải tham chiếu và cấp phát động.',
             'post_type' => 'question',
-            'is_anonymous' => '1',
+            'is_anonymous' => true,
         ]);
-        $createResponse->assertRedirect();
-
-        $question = Question::where('user_id', $author->id)->latest()->first();
-        $this->assertNotNull($question);
-        $this->assertTrue($question->is_anonymous);
 
         // Other student viewing the question sees "Sinh viên ẩn danh"
         $guestOrStudentResponse = $this->actingAs($otherStudent)->get(route('questions.show', $question));

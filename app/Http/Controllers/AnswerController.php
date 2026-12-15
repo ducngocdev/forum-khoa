@@ -12,7 +12,7 @@ class AnswerController extends Controller
     public function store(Request $r, Question $question)
     {
         abort_if(Forum::isHiddenContent($question), 404);
-        $d = $r->validate(['body' => 'required|string|min:10']);
+        $d = $r->validate(['body' => 'required|string']);
 
         if (Forum::hasRecentDuplicate($question->answers(), $r->user()->id, 'body', $d['body'])) {
             throw ValidationException::withMessages([
@@ -55,6 +55,14 @@ class AnswerController extends Controller
         abort_if(Forum::isHiddenContent($answer), 404);
 
         AcceptedAnswerService::toggle($question, $answer);
+
+        if ($r->expectsJson()) {
+            $acceptedAnswerId = $question->fresh()->accepted_answer_id;
+            return response()->json([
+                'accepted_answer_id' => $acceptedAnswerId ? (int) $acceptedAnswerId : null,
+            ]);
+        }
+
         return back();
     }
 
@@ -63,7 +71,7 @@ class AnswerController extends Controller
         abort_unless($answer->user_id === $r->user()->id || $r->user()->isModerator(), 403);
         abort_if(Forum::isHiddenContent($answer), 404);
 
-        $d = $r->validate(['body' => 'required|string|min:10']);
+        $d = $r->validate(['body' => 'required|string']);
         $answer->update(['body' => $d['body']]);
 
         if ($r->expectsJson() || $r->ajax()) {

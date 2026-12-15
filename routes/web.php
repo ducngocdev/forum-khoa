@@ -1,5 +1,5 @@
 <?php
-use App\Http\Controllers\{AccountManagementController, AnswerController, AppealController, BookmarkController, BookController, ChatController, CommentController, FriendshipController, HomeController, ModerationController, NotificationController, ProfileController, QuestionController, ReportController, StatsController, UserController, VoteController};
+use App\Http\Controllers\{AccountManagementController, AnswerController, BookmarkController, BookController, ChatController, CommentController, FriendshipController, HomeController, ModerationController, NotificationController, ProfileController, QuestionController, ReportController, StatsController, UserController, VoteController};
 use Illuminate\Support\Facades\{Route, Storage};
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -17,36 +17,37 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
     Route::delete('/admin/users/{user}', [AccountManagementController::class, 'destroy'])->name('admin.users.destroy');
     Route::get('/questions/create', [QuestionController::class, 'create'])->name('questions.create');
     Route::get('/questions/similar', [QuestionController::class, 'similar'])->name('questions.similar');
-    Route::post('/questions', [QuestionController::class, 'store'])->middleware('throttle:5,1')->name('questions.store');
+    Route::post('/questions', [QuestionController::class, 'store'])->middleware('throttle:5,1,questions')->name('questions.store');
     Route::get('/questions/{question}/edit', [QuestionController::class, 'edit'])->name('questions.edit');
     Route::put('/questions/{question}', [QuestionController::class, 'update'])->name('questions.update');
     Route::post('/questions/{question}/pin', [QuestionController::class, 'togglePin'])->name('questions.pin');
     Route::delete('/questions/{question}', [QuestionController::class, 'destroy'])->name('questions.destroy');
     Route::post('/questions/{question}/bookmark', [BookmarkController::class, 'storeQuestion'])->name('bookmarks.questions.store');
     Route::delete('/questions/{question}/bookmark', [BookmarkController::class, 'destroyQuestion'])->name('bookmarks.questions.destroy');
-    Route::post('/questions/{question}/answers', [AnswerController::class, 'store'])->middleware('throttle:10,1')->name('answers.store');
+    Route::post('/questions/{question}/answers', [AnswerController::class, 'store'])->middleware('throttle:10,1,answers')->name('answers.store');
     Route::put('/answers/{answer}', [AnswerController::class, 'update'])->name('answers.update');
     Route::delete('/answers/{answer}', [AnswerController::class, 'destroy'])->name('answers.destroy');
     Route::post('/answers/{answer}/bookmark', [BookmarkController::class, 'storeAnswer'])->name('bookmarks.answers.store');
     Route::delete('/answers/{answer}/bookmark', [BookmarkController::class, 'destroyAnswer'])->name('bookmarks.answers.destroy');
     Route::post('/answers/{answer}/accept', [AnswerController::class, 'accept'])->name('answers.accept');
-    Route::post('/comments', [CommentController::class, 'store'])->middleware('throttle:20,1')->name('comments.store');
+    Route::post('/comments', [CommentController::class, 'store'])->middleware('throttle:20,1,comments')->name('comments.store');
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
-    Route::post('/votes', [VoteController::class, 'store'])->middleware('throttle:40,60')->name('votes.store');
-    Route::post('/reports', [ReportController::class, 'store'])->middleware('throttle:15,1')->name('reports.store');
-    Route::get('/appeals', [AppealController::class, 'index'])->name('appeals.index');
-    Route::post('/appeals', [AppealController::class, 'store'])->middleware('throttle:3,60')->name('appeals.store');
+    Route::post('/votes', [VoteController::class, 'store'])->middleware('throttle:40,60,votes')->name('votes.store');
+    Route::post('/reports', [ReportController::class, 'store'])->middleware('throttle:15,1,reports')->name('reports.store');
     Route::get('/books/create', [BookController::class, 'create'])->name('books.create');
-    Route::post('/books', [BookController::class, 'store'])->middleware('throttle:5,1')->name('books.store');
+    Route::post('/books', [BookController::class, 'store'])->middleware('throttle:5,1,books')->name('books.store');
     Route::patch('/books/{book}', [BookController::class, 'update'])->name('books.update');
+    Route::post('/books/{book}/withdraw', [BookController::class, 'withdraw'])->name('books.withdraw');
     Route::delete('/books/{book}', [BookController::class, 'destroy'])->name('books.destroy');
     Route::get('/moderation', [ModerationController::class, 'index'])->name('moderation');
     Route::post('/moderation/{report}/hide', [ModerationController::class, 'hide'])->name('moderation.hide');
     Route::post('/moderation/{report}/dismiss', [ModerationController::class, 'dismiss'])->name('moderation.dismiss');
     Route::post('/moderation/restore/{type}/{id}', [ModerationController::class, 'restore'])->name('moderation.restore');
     Route::delete('/moderation/questions/{question}', [ModerationController::class, 'destroyHiddenQuestion'])->name('moderation.questions.destroy');
-    Route::post('/moderation/appeals/{appeal}/approve', [ModerationController::class, 'approveAppeal'])->name('moderation.appeals.approve');
-    Route::post('/moderation/appeals/{appeal}/reject', [ModerationController::class, 'rejectAppeal'])->name('moderation.appeals.reject');
+    Route::delete('/moderation/hidden/{type}/{id}', [ModerationController::class, 'destroyHidden'])->name('moderation.hidden.destroy');
+    Route::delete('/moderation/hidden', [ModerationController::class, 'destroyAllHidden'])->name('moderation.hidden.destroyAll');
+    Route::delete('/moderation/audit-logs/{auditLog}', [ModerationController::class, 'destroyAuditLog'])->name('moderation.auditLogs.destroy');
+    Route::delete('/moderation/audit-logs', [ModerationController::class, 'destroyAllAuditLogs'])->name('moderation.auditLogs.destroyAll');
 
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::get('/notifications/unread', [NotificationController::class, 'unread'])->name('notifications.unread');
@@ -57,9 +58,10 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
     Route::get('/chat/conversations', [ChatController::class, 'conversations'])->name('chat.conversations');
     Route::get('/chat/messages/{partner}', [ChatController::class, 'messages'])->name('chat.messages');
     Route::post('/chat/messages/{message}/report', [ReportController::class, 'storeDirectMessage'])
-        ->middleware('throttle:15,1')
+        ->middleware('throttle:15,1,chat-report')
         ->name('chat.messages.report');
-    Route::post('/chat/messages/{partner}', [ChatController::class, 'send'])->middleware('throttle:30,1')->name('chat.send');
+    Route::post('/chat/messages/{partner}', [ChatController::class, 'send'])->middleware('throttle:30,1,chat-send')->name('chat.send');
+    Route::delete('/chat/messages/{message}', [ChatController::class, 'destroy'])->middleware('throttle:30,1,chat-delete')->name('chat.destroy');
     Route::post('/chat/block/{user}', [ChatController::class, 'block'])->name('chat.block');
     Route::delete('/chat/block/{user}', [ChatController::class, 'unblock'])->name('chat.unblock');
     Route::get('/chat/unread-counts', [ChatController::class, 'unreadCounts'])->name('chat.unread-counts');
@@ -68,7 +70,7 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
     // Chức năng Bạn bè (Friendships)
     Route::get('/friends', [FriendshipController::class, 'index'])->name('friends.index');
     Route::post('/friends/request/{user}', [FriendshipController::class, 'sendRequest'])
-        ->middleware('throttle:20,60')
+        ->middleware('throttle:20,60,friend-request')
         ->name('friends.request');
     Route::post('/friends/accept/{user}', [FriendshipController::class, 'acceptRequest'])->name('friends.accept');
     Route::post('/friends/decline/{user}', [FriendshipController::class, 'declineRequest'])->name('friends.decline');

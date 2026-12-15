@@ -132,9 +132,24 @@ class QuestionComposerTest extends TestCase
             ->assertSee('Đăng bài')
             ->assertSee('id="question-title"', false)
             ->assertSee('id="question-body"', false)
+            ->assertDontSee('name="is_anonymous"', false)
             ->assertDontSee('maxlength="200"', false)
             ->assertDontSee('minlength=', false)
             ->assertDontSee('data-writing-field', false);
+    }
+
+    public function test_new_questions_cannot_be_posted_anonymously(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post(route('questions.store'), [
+            'title' => 'A question posted with an obsolete anonymous field',
+            'body' => 'The server must ignore attempts to post anonymously.',
+            'is_anonymous' => '1',
+        ])->assertRedirect();
+
+        $question = Question::where('title', 'A question posted with an obsolete anonymous field')->firstOrFail();
+        $this->assertFalse($question->is_anonymous);
     }
 
     public function test_question_can_be_posted_with_single_character_title_and_body(): void
