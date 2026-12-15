@@ -54,7 +54,7 @@ Công nghệ: Laravel 12, MySQL (full-text search), Blade, Tailwind CSS.
 3. `copy .env.example .env` rồi `php artisan key:generate`
 4. Bật tiện ích PHP `fileinfo` trong `php.ini`; đặt `upload_max_filesize=50M` và `post_max_size=310M` để hỗ trợ tối đa 6 tệp, mỗi video 50 MB. Khởi động lại PHP/server sau khi đổi cấu hình.
 5. `php artisan migrate --seed` và `php artisan storage:link`
-6. `npm run build`, sau đó chạy `php artisan serve` và mở http://127.0.0.1:8000.
+6. `npm run build`, sau đó chạy `composer serve` và mở http://127.0.0.1:8000. Lệnh này xóa dấu Vite dev server cũ trước khi chạy để giao diện dùng asset đã build.
 
 ## Kiểm thử và CI
 
