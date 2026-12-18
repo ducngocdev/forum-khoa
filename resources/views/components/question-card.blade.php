@@ -1,7 +1,7 @@
 @props(['question'])
 
 @php
-    $canSeeAuthor = auth()->check() && (auth()->id() === $question->user_id || auth()->user()->isModerator() || auth()->user()->isTeacher());
+    $canSeeAuthor = $question->canViewAuthor(auth()->user());
 @endphp
 
 <article class="question-feed-card {{ $question->is_pinned ? 'question-feed-card--pinned ring-1 ring-amber-300/70 dark:ring-amber-500/40 bg-amber-50/15' : '' }}"
@@ -84,17 +84,7 @@
 
     @if($question->relationLoaded('media') && $question->media->isNotEmpty())
         <div class="question-feed-card__media">
-            @foreach($question->media->take(4) as $attachment)
-                @if($attachment->is_video)
-                    <video controls preload="metadata">
-                        <source src="{{ asset('storage/' . $attachment->path) }}" type="{{ $attachment->mime_type }}">
-                    </video>
-                @else
-                    <a href="{{ asset('storage/' . $attachment->path) }}" data-image-viewer data-image-download="{{ basename($attachment->path) }}" aria-label="Mở ảnh đính kèm">
-                        <img src="{{ asset('storage/' . $attachment->path) }}" alt="Ảnh đính kèm của câu hỏi" loading="lazy">
-                    </a>
-                @endif
-            @endforeach
+            @include('questions.partials.media-grid', ['media' => $question->media->take(4), 'isFeedCard' => true])
             @if($question->media->count() > 4)
                 <span class="question-feed-card__more-media">+{{ $question->media->count() - 4 }}</span>
             @endif
@@ -102,11 +92,10 @@
     @endif
 
     <div class="question-feed-card__stats">
+        <span>{{ $question->score }} phiếu</span>
         @if($question->post_type === 'share')
-            <span>Yes {{ $question->yes_votes_count ?? 0 }} · No {{ $question->no_votes_count ?? 0 }}</span>
             <span>{{ $question->comments_count ?? 0 }} bình luận · {{ $question->view_count }} lượt xem</span>
         @else
-            <span>{{ $question->score }} phiếu</span>
             <span>{{ $question->answers_count }} câu trả lời · {{ $question->view_count }} lượt xem</span>
         @endif
     </div>
@@ -118,7 +107,6 @@
                 'type' => 'question',
                 'model' => $question,
                 'voteOnly' => true,
-                'usefulnessOnly' => $question->post_type === 'share',
             ])
         </div>
 

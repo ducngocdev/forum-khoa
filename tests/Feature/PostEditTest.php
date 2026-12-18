@@ -28,6 +28,7 @@ class PostEditTest extends TestCase
         $response->assertSee('Chỉnh sửa bài viết');
         $response->assertSee('Làm sao để giải phương trình bậc hai trong C++?');
         $response->assertSee('IN4012N · Lập trình căn bản');
+        $response->assertDontSee('name="is_anonymous"', false);
     }
 
     public function test_author_can_update_their_question(): void
@@ -49,6 +50,7 @@ class PostEditTest extends TestCase
             'subject_id' => $subject2->id,
             'post_type' => 'question',
             'tags' => 'cpp, thuat-toan',
+            'is_anonymous' => '1',
         ]);
 
         $response->assertRedirect(route('questions.show', $question));
@@ -58,7 +60,37 @@ class PostEditTest extends TestCase
         $this->assertSame('Tiêu đề mới đã được cập nhật chuẩn xác', $question->title);
         $this->assertSame('Nội dung mới chi tiết hơn rất nhiều, có bối cảnh bài tập rõ ràng hơn.', $question->body);
         $this->assertSame($subject2->id, $question->subject_id);
+        $this->assertFalse($question->is_anonymous);
         $this->assertTrue($question->tags()->where('name', 'cpp')->exists());
+    }
+
+    public function test_editing_a_legacy_anonymous_question_keeps_its_author_hidden(): void
+    {
+        $author = User::factory()->create(['name' => 'Nguyễn Văn Ẩn']);
+        $question = Question::create([
+            'user_id' => $author->id,
+            'title' => 'A legacy anonymous question with a private author',
+            'body' => 'Its anonymity must remain after future edits.',
+            'is_anonymous' => true,
+        ]);
+
+        $this->actingAs($author)
+            ->get(route('questions.edit', $question))
+            ->assertOk()
+            ->assertDontSee('name="is_anonymous"', false);
+
+        $this->actingAs($author)->put(route('questions.update', $question), [
+            'title' => 'An edited legacy anonymous question',
+            'body' => 'Editing the content must not change its privacy.',
+            'is_anonymous' => '0',
+        ])->assertRedirect(route('questions.show', $question));
+
+        $this->assertTrue($question->fresh()->is_anonymous);
+        $this->actingAs(User::factory()->create())
+            ->get(route('questions.show', $question))
+            ->assertOk()
+            ->assertSee('Sinh viên ẩn danh')
+            ->assertDontSee('Nguyễn Văn Ẩn');
     }
 
     public function test_non_author_cannot_edit_or_update_question(): void

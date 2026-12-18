@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Models\DirectMessage;
-use App\Models\User;
+use App\Models\{DirectMessage, Report, User};
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class DirectChatTest extends TestCase
@@ -93,7 +93,105 @@ class DirectChatTest extends TestCase
         $response->assertOk()
             ->assertJsonCount(2, 'conversations')
             ->assertJsonPath('conversations.0.partner.name', 'Bạn Học 2')
+            ->assertJsonPath('conversations.1.unread_count', 1)
             ->assertJsonPath('conversations.1.partner.name', 'Bạn Học 1');
+    }
+
+    public function test_conversations_are_paginated_and_hidden_messages_are_excluded(): void
+    {
+        $user = User::factory()->create();
+        $template = User::factory()->make();
+        $attributes = $template->getAttributes();
+        unset($attributes['id']);
+        $partnerRows = [];
+        for ($index = 1; $index <= 31; $index++) {
+            $partnerRows[] = array_merge($attributes, [
+                'name' => "Conversation partner {$index}",
+                'email' => "conversation-partner-{$index}@example.test",
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+        DB::table('users')->insert($partnerRows);
+        $partners = User::whereIn('email', collect($partnerRows)->pluck('email'))->get();
+
+        foreach ($partners as $index => $partner) {
+            DirectMessage::create([
+                'sender_id' => $partner->id,
+                'receiver_id' => $user->id,
+                'body' => "Tin nhắn hội thoại {$index}.",
+            ]);
+        }
+
+        $firstPage = $this->actingAs($user)->getJson(route('chat.conversations'));
+        $firstPage->assertOk()
+            ->assertJsonCount(30, 'conversations')
+            ->assertJsonPath('has_more', true)
+            ->assertJsonPath('next_page', 2);
+
+        $secondPage = $this->getJson(route('chat.conversations', ['page' => 2]));
+        $secondPage->assertOk()
+            ->assertJsonCount(1, 'conversations')
+            ->assertJsonPath('has_more', false)
+            ->assertJsonPath('next_page', null);
+
+        $hiddenMessage = DirectMessage::firstOrFail();
+        $hiddenMessage->update(['is_hidden' => true]);
+
+        $response = $this->getJson(route('chat.conversations'));
+        $partnerIds = collect($response->json('conversations'))->pluck('partner.id');
+        $this->assertNotContains($hiddenMessage->sender_id, $partnerIds->all());
+        $response->assertJsonMissing(['body' => $hiddenMessage->body]);
+    }
+
+    public function test_recipient_can_report_a_message_for_moderator_review(): void
+    {
+        $sender = User::factory()->create(['name' => 'Người gửi']);
+        $recipient = User::factory()->create(['name' => 'Người nhận']);
+        $moderator = User::factory()->create(['role' => 'moderator']);
+        $message = DirectMessage::create([
+            'sender_id' => $sender->id,
+            'receiver_id' => $recipient->id,
+            'body' => 'Tin nhắn cần được kiểm duyệt.',
+        ]);
+
+        $this->actingAs($sender)
+            ->postJson(route('chat.messages.report', $message), ['reason' => 'Tự báo cáo'])
+            ->assertForbidden();
+
+        $this->actingAs($recipient)
+            ->postJson(route('chat.messages.report', $message), ['reason' => 'Nội dung quấy rối'])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->postJson(route('chat.messages.report', $message), ['reason' => 'Báo cáo lặp lại'])
+            ->assertConflict();
+
+        $report = Report::where('reportable_type', DirectMessage::class)
+            ->where('reportable_id', $message->id)
+            ->firstOrFail();
+
+        $this->actingAs($moderator)
+            ->get(route('moderation'))
+            ->assertOk()
+            ->assertSee('Tin nhắn cần được kiểm duyệt.')
+            ->assertSee('Ẩn tin nhắn');
+
+        $this->actingAs($moderator)
+            ->post(route('moderation.hide', $report))
+            ->assertRedirect();
+
+        $this->assertTrue((bool) $message->fresh()->is_hidden);
+        $this->assertSame(0, (int) $sender->fresh()->reputation);
+        $this->assertSame(0, $recipient->fresh()->unreadMessagesCount());
+        $this->actingAs($recipient)
+            ->getJson(route('chat.messages', $sender))
+            ->assertJsonMissing(['body' => 'Tin nhắn cần được kiểm duyệt.']);
+
+        $this->actingAs($moderator)
+            ->post(route('moderation.restore', ['type' => 'message', 'id' => $message->id]))
+            ->assertRedirect();
+        $this->assertFalse((bool) $message->fresh()->is_hidden);
     }
 
     public function test_unread_counts_returns_sync_data(): void
@@ -112,6 +210,15 @@ class DirectChatTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('unread_messages', 1)
             ->assertJsonPath('unread_notifications', 0);
+    }
+
+    public function test_opening_unread_counts_as_a_page_returns_to_the_forum(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('chat.unread-counts'), ['Accept' => 'text/html'])
+            ->assertRedirect(route('questions.index'));
     }
 
     public function test_search_users_for_chat(): void

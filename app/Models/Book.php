@@ -8,7 +8,11 @@ class Book extends Model
 {
     protected $fillable = [
         'user_id', 'title', 'author', 'description', 'condition',
-        'price', 'type', 'status', 'contact', 'image_path',
+        'price', 'type', 'status', 'is_hidden', 'contact', 'image_path',
+    ];
+
+    protected $casts = [
+        'is_hidden' => 'boolean',
     ];
 
     public function user()

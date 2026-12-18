@@ -93,12 +93,12 @@
 
             {{-- Form gửi câu trả lời nhanh --}}
             @auth
-                <form class="icp__form icp__form--answer" data-icp-answer-form
+                <form class="icp__form icp__form--answer" data-icp-answer-form novalidate
                       action="{{ route('answers.store', $question) }}" method="POST">
                     @csrf
                     <div class="icp__answer-form-wrap">
-                        <textarea class="icp__textarea" name="body" required minlength="10" rows="2"
-                                  placeholder="Viết câu trả lời / chia sẻ cách giải của bạn (tối thiểu 10 ký tự)..."></textarea>
+                        <textarea class="icp__textarea" name="body" required rows="2"
+                                  placeholder="Viết câu trả lời / chia sẻ cách giải của bạn..."></textarea>
                         <div class="icp__answer-form-foot">
                             <span class="text-[11px] text-gray-400">Hỗ trợ Markdown</span>
                             <button class="icp__send-btn" type="submit" title="Gửi câu trả lời">
@@ -150,7 +150,7 @@
 
         {{-- Form gửi bình luận nhanh --}}
         @auth
-            <form class="icp__form" data-icp-form
+            <form class="icp__form" data-icp-form novalidate
                   action="{{ route('comments.store') }}" method="POST">
                 @csrf
                 <input type="hidden" name="type" value="question">

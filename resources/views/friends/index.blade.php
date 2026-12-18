@@ -56,7 +56,7 @@
          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all {{ $tab === 'friends' ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800' }}">
         <span>👥 Bạn bè</span>
         <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold {{ $tab === 'friends' ? 'bg-white/20 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300' }}">
-          {{ $friendsCount }}
+          <span data-friend-count>{{ $friendsCount }}</span>
         </span>
       </a>
 
@@ -65,11 +65,11 @@
         <span>📥 Lời mời kết bạn</span>
         @if($requestsCount > 0)
           <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold {{ $tab === 'requests' ? 'bg-red-500 text-white' : 'bg-red-600 text-white animate-pulse' }}">
-            {{ $requestsCount }}
+            <span data-friend-request-count>{{ $requestsCount }}</span>
           </span>
         @else
           <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold {{ $tab === 'requests' ? 'bg-white/20 text-white' : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300' }}">
-            0
+            <span data-friend-request-count>0</span>
           </span>
         @endif
       </a>
@@ -158,52 +158,62 @@
 
     <!-- TAB 2: LỜI MỜI NHẬN ĐƯỢC -->
     @elseif($tab === 'requests')
+      <p data-friend-request-feedback role="status" aria-live="polite" class="sr-only"></p>
       @if($receivedRequests && $receivedRequests->count() > 0)
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div data-friend-request-list class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           @foreach($receivedRequests as $requestItem)
             @php $sender = $requestItem->user; @endphp
-            <div class="bg-white/95 dark:bg-gray-800/95 backdrop-blur-md rounded-2xl border border-gray-100 dark:border-gray-700/80 p-5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between">
-              <div>
+            <article data-friend-request-card class="group relative overflow-hidden rounded-2xl border border-blue-100/80 bg-white shadow-sm transition duration-200 hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg dark:border-gray-700 dark:bg-gray-800">
+              <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-500"></div>
+              <div class="p-5">
                 <div class="flex items-start gap-3.5">
-                  <a href="{{ route('users.show', $sender) }}" class="shrink-0 hover:opacity-90 transition">
-                    <x-user-avatar :user="$sender" size="w-12 h-12" text-size="text-base" class="shadow-2xs" />
+                  <a href="{{ route('users.show', $sender) }}" class="shrink-0 rounded-2xl ring-4 ring-blue-50 transition group-hover:ring-blue-100 dark:ring-gray-700 dark:group-hover:ring-gray-600" aria-label="Xem hồ sơ {{ $sender->name }}">
+                    <x-user-avatar :user="$sender" size="w-14 h-14" text-size="text-lg" class="shadow-sm" />
                   </a>
                   <div class="min-w-0 flex-1">
-                    <a href="{{ route('users.show', $sender) }}" class="font-bold text-sm text-gray-900 dark:text-gray-100 hover:text-blue-600 dark:hover:text-blue-400 truncate block">
+                    <a href="{{ route('users.show', $sender) }}" class="block truncate text-base font-extrabold text-gray-900 transition hover:text-blue-600 dark:text-gray-100 dark:hover:text-blue-400">
                       {{ $sender->name }}
                     </a>
-                    <div class="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                    <div class="mt-1 truncate text-xs text-gray-500 dark:text-gray-400">
                       {{ $sender->class_name ?? ($sender->academic_title ?? 'Thành viên') }}
                     </div>
-                    <div class="mt-1 text-[10px] text-gray-400">
-                      Gửi {{ $requestItem->created_at->diffForHumans() }}
+                    <div class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                      <span class="h-1.5 w-1.5 rounded-full bg-blue-500"></span>
+                      Lời mời {{ $requestItem->created_at->diffForHumans() }}
                     </div>
                   </div>
                 </div>
+
+                <a href="{{ route('users.show', $sender) }}" class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-gray-200 px-3 py-2 text-xs font-bold text-gray-600 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 dark:border-gray-700 dark:text-gray-300 dark:hover:border-blue-800 dark:hover:bg-blue-950/50 dark:hover:text-blue-300">
+                  <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                  Xem hồ sơ
+                </a>
               </div>
 
-              <div class="mt-4 pt-3 border-t border-gray-100 dark:border-gray-700/60 flex items-center gap-2">
-                <form method="POST" action="{{ route('friends.accept', $sender) }}" class="flex-1">
+              <div class="flex items-center gap-2 border-t border-gray-100 bg-gray-50/80 p-4 dark:border-gray-700 dark:bg-gray-800/80">
+                <form method="POST" action="{{ route('friends.accept', $sender) }}" class="flex-1" data-friend-request-action="accept">
                   @csrf
                   <button type="submit"
-                          class="w-full inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition active:scale-95">
-                    <span>✓ Chấp nhận</span>
+                          class="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-blue-700 hover:shadow-md active:scale-[.98] disabled:cursor-wait disabled:opacity-70">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
+                    <span>Chấp nhận</span>
                   </button>
                 </form>
 
-                <form method="POST" action="{{ route('friends.decline', $sender) }}" class="flex-1">
+                <form method="POST" action="{{ route('friends.decline', $sender) }}" class="flex-1" data-friend-request-action="decline">
                   @csrf
                   <button type="submit"
-                          class="w-full inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 font-bold text-xs transition active:scale-95">
-                    <span>✕ Từ chối</span>
+                          class="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-xs font-bold text-gray-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 active:scale-[.98] disabled:cursor-wait disabled:opacity-70 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:border-rose-900 dark:hover:bg-rose-950/40 dark:hover:text-rose-300">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    <span>Từ chối</span>
                   </button>
                 </form>
               </div>
-            </div>
+            </article>
           @endforeach
         </div>
 
-        <div class="mt-6">
+        <div class="mt-6" data-friend-request-pagination>
           {{ $receivedRequests->links() }}
         </div>
       @else

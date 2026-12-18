@@ -14,9 +14,22 @@
     view: 'conversations', // 'conversations' | 'chat' | 'search'
     conversations: [],
     loadingConversations: false,
+    loadingMoreConversations: false,
+    conversationPage: 0,
+    hasMoreConversations: false,
     activePartner: null,
     messages: [],
     loadingMessages: false,
+    fetchingMessages: false,
+    fetchingPartnerId: null,
+    messageRequestId: 0,
+    syncingCounts: false,
+    hasMoreMessages: false,
+    oldestMessageId: null,
+    loadingOlderMessages: false,
+    isBlockedByMe: false,
+    hasBlockedMe: false,
+    chatError: '',
     newMessage: '',
     sendingMessage: false,
     searchQuery: '',
@@ -31,13 +44,20 @@
     init() {
         if (!this.isAuth) return;
 
-        // Định kỳ kiểm tra tin nhắn & thông báo mới
+        // Định kỳ kiểm tra tin nhắn & thông báo mới (tạm dừng khi tab ẩn)
         setInterval(() => {
+            if (document.hidden) return;
             this.syncCounts();
             if (this.activeBubble === 'chat' && this.view === 'chat' && this.activePartner) {
                 this.fetchMessages(this.activePartner.id, false);
             }
-        }, 4000);
+        }, 15000);
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                this.syncCounts();
+            }
+        });
 
         // Lắng nghe sự kiện mở chat từ bất kỳ đâu (ví dụ trang cá nhân)
         window.addEventListener('open-chat', (e) => {
@@ -68,53 +88,180 @@
     },
 
     async syncCounts() {
-        if (!this.isAuth) return;
+        if (!this.isAuth || this.syncingCounts) return;
+        this.syncingCounts = true;
         try {
-            const res = await fetch('{{ route('chat.unread-counts') }}');
-            if (res.ok) {
-                const data = await res.json();
-                this.unreadMessages = data.unread_messages;
-                this.unreadNotifications = data.unread_notifications;
-            }
-        } catch (e) {}
-    },
-
-    async fetchConversations() {
-        this.loadingConversations = true;
-        try {
-            const res = await fetch('{{ route('chat.conversations') }}');
-            if (res.ok) {
-                const data = await res.json();
-                this.conversations = data.conversations;
-            }
+            const res = await fetch('{{ route('chat.unread-counts') }}', {
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+            });
+            if (!res.ok) throw new Error(`Count sync failed: ${res.status}`);
+            const data = await res.json();
+            this.unreadMessages = data.unread_messages;
+            this.unreadNotifications = data.unread_notifications;
         } catch (e) {
             console.error(e);
         } finally {
+            this.syncingCounts = false;
+        }
+    },
+
+    async fetchConversations(reset = true) {
+        if (this.loadingConversations || this.loadingMoreConversations) return;
+        const page = reset ? 1 : this.conversationPage + 1;
+        if (reset) this.chatError = '';
+        this.loadingConversations = reset;
+        this.loadingMoreConversations = !reset;
+        try {
+            const res = await fetch(`{{ route('chat.conversations') }}?page=${page}`);
+            if (!res.ok) throw new Error(`Conversation load failed: ${res.status}`);
+            const data = await res.json();
+            this.conversations = reset ? data.conversations : [...this.conversations, ...data.conversations];
+            this.conversationPage = page;
+            this.hasMoreConversations = Boolean(data.has_more);
+            this.chatError = '';
+        } catch (e) {
+            console.error(e);
+            this.chatError = 'Không thể tải danh sách cuộc trò chuyện. Vui lòng thử lại.';
+        } finally {
             this.loadingConversations = false;
+            this.loadingMoreConversations = false;
         }
     },
 
     async openDirectChat(partnerId, partnerName = '') {
         this.activePartner = { id: partnerId, name: partnerName || 'Đang tải...' };
+        this.chatError = '';
+        this.hasMoreMessages = false;
+        this.oldestMessageId = null;
         this.view = 'chat';
         await this.fetchMessages(partnerId, true);
     },
 
     async fetchMessages(partnerId, showLoading = true) {
+        if (this.fetchingMessages && this.fetchingPartnerId === partnerId) return;
+        const requestId = ++this.messageRequestId;
+        this.fetchingMessages = true;
+        this.fetchingPartnerId = partnerId;
         if (showLoading) this.loadingMessages = true;
         try {
             const res = await fetch(`/chat/messages/${partnerId}`);
-            if (res.ok) {
-                const data = await res.json();
-                this.activePartner = data.partner;
-                this.messages = data.messages;
-                this.unreadMessages = Math.max(0, this.unreadMessages - 1);
+            if (!res.ok) throw new Error(`Message load failed: ${res.status}`);
+            const data = await res.json();
+            if (requestId !== this.messageRequestId || this.activePartner?.id !== partnerId) return;
+            this.activePartner = data.partner;
+            this.messages = data.messages;
+            this.hasMoreMessages = Boolean(data.has_more);
+            this.oldestMessageId = data.oldest_id || null;
+            this.isBlockedByMe = Boolean(data.is_blocked_by_me);
+            this.hasBlockedMe = Boolean(data.has_blocked_me);
+            if (showLoading) {
                 this.$nextTick(() => this.scrollToBottom());
             }
         } catch (e) {
             console.error(e);
         } finally {
-            if (showLoading) this.loadingMessages = false;
+            if (requestId === this.messageRequestId) {
+                this.fetchingMessages = false;
+                this.fetchingPartnerId = null;
+                if (showLoading) this.loadingMessages = false;
+            }
+        }
+    },
+
+    async reportMessage(messageId) {
+        const reason = window.prompt('Vui lòng nêu lý do báo cáo (ít nhất 5 ký tự):');
+        if (reason === null) return;
+        if (reason.trim().length < 5) {
+            this.chatError = 'Lý do báo cáo cần có ít nhất 5 ký tự.';
+            return;
+        }
+
+        try {
+            const res = await fetch(`/chat/messages/${messageId}/report`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify({ reason: reason.trim() }),
+            });
+            if (!res.ok) {
+                const error = await res.json().catch(() => ({}));
+                throw new Error(error.message || 'Không thể gửi báo cáo tin nhắn.');
+            }
+            this.messages = this.messages.map(message =>
+                message.id === messageId ? { ...message, is_reported: true } : message
+            );
+            this.chatError = '';
+        } catch (e) {
+            console.error(e);
+            this.chatError = e.message || 'Không thể gửi báo cáo tin nhắn.';
+        }
+    },
+
+    async recallMessage(messageId) {
+        if (!window.confirm('Bạn có chắc muốn thu hồi tin nhắn này?')) return;
+
+        try {
+            const res = await fetch(`/chat/messages/${messageId}`, {
+                method: 'DELETE',
+                headers: {
+                    'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                    'Accept': 'application/json',
+                },
+            });
+            if (!res.ok) {
+                const error = await res.json().catch(() => ({}));
+                throw new Error(error.message || 'Không thể thu hồi tin nhắn.');
+            }
+            this.messages = this.messages.filter(message => message.id !== messageId);
+            this.chatError = '';
+            this.fetchConversations();
+        } catch (e) {
+            console.error(e);
+            this.chatError = e.message || 'Không thể thu hồi tin nhắn.';
+        }
+    },
+
+    async loadOlderMessages() {
+        if (!this.activePartner || !this.oldestMessageId || this.loadingOlderMessages) return;
+        this.loadingOlderMessages = true;
+        try {
+            const res = await fetch(`/chat/messages/${this.activePartner.id}?before_id=${this.oldestMessageId}`);
+            if (res.ok) {
+                const data = await res.json();
+                this.messages = [...data.messages, ...this.messages];
+                this.hasMoreMessages = Boolean(data.has_more);
+                this.oldestMessageId = data.oldest_id || this.oldestMessageId;
+            }
+        } catch (e) {
+            console.error(e);
+        } finally {
+            this.loadingOlderMessages = false;
+        }
+    },
+
+    async toggleBlockPartner() {
+        if (!this.activePartner) return;
+        const url = `/chat/block/${this.activePartner.id}`;
+        const method = this.isBlockedByMe ? 'DELETE' : 'POST';
+        try {
+            const res = await fetch(url, {
+                method,
+                headers: {
+                    'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
+                    'Accept': 'application/json',
+                },
+            });
+            if (res.ok) {
+                const data = await res.json();
+                this.isBlockedByMe = Boolean(data.is_blocked_by_me);
+                this.chatError = '';
+            }
+        } catch (e) {
+            console.error(e);
         }
     },
 
@@ -123,7 +270,7 @@
         if (!text || !this.activePartner || this.sendingMessage) return;
 
         this.sendingMessage = true;
-        this.newMessage = '';
+        this.chatError = '';
 
         try {
             const res = await fetch(`/chat/messages/${this.activePartner.id}`, {
@@ -139,10 +286,15 @@
             if (res.ok) {
                 const data = await res.json();
                 this.messages.push(data.message);
+                this.newMessage = '';
                 this.$nextTick(() => this.scrollToBottom());
+            } else {
+                const err = await res.json().catch(() => ({}));
+                this.chatError = err.message || 'Không thể gửi tin nhắn.';
             }
         } catch (e) {
             console.error(e);
+            this.chatError = 'Có lỗi kết nối khi gửi tin nhắn.';
         } finally {
             this.sendingMessage = false;
         }
@@ -298,28 +450,36 @@ class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3 pointer-events-
             <template x-if="isAuth && !loadingNotifications && notifications.length > 0">
                 <div class="space-y-2">
                     <template x-for="item in notifications" :key="item.id">
-                        <div @click="markNotification(item.id, item.url)"
+                        <div @click="markNotification(item.id, item.data?.url)"
                              class="flex items-start gap-3 p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:border-amber-400 dark:hover:border-amber-500 hover:shadow-md cursor-pointer transition text-xs relative group">
 
-                            {{-- Chấm cam báo chưa đọc --}}
-                            <div class="w-7 h-7 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 border border-amber-200 dark:border-amber-800/60 mt-0.5">
-                                <template x-if="item.type === 'accepted'">
-                                    <span>✓</span>
-                                </template>
-                                <template x-if="item.type === 'answer'">
-                                    <span>💬</span>
-                                </template>
-                                <template x-if="item.type !== 'accepted' && item.type !== 'answer'">
-                                    <span>🔔</span>
-                                </template>
+                            {{-- Biểu tượng theo loại thông báo --}}
+                            <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border mt-0.5"
+                                 :class="{
+                                     'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60': item.data?.type === 'accepted' || item.data?.type === 'friend_accepted' || item.data?.type === 'reputation_up',
+                                     'bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 border-red-200 dark:border-red-800/60': item.data?.type === 'reputation_deducted' || item.data?.type === 'content_removed' || item.data?.type === 'reported' || item.data?.type === 'moderation_report',
+                                     'bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800/60': !['accepted', 'friend_accepted', 'reputation_up', 'reputation_deducted', 'content_removed', 'reported', 'moderation_report'].includes(item.data?.type)
+                                 }">
+                                <span x-text="({
+                                    accepted: '✓',
+                                    answer: '💬',
+                                    comment: '💭',
+                                    reputation_up: '▲',
+                                    reputation_deducted: '▼',
+                                    content_removed: '🚫',
+                                    reported: '⚠',
+                                    moderation_report: '🛡',
+                                    friend_request: '👥',
+                                    friend_accepted: '🤝'
+                                })[item.data?.type] || '🔔'"></span>
                             </div>
 
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center justify-between gap-1">
-                                    <p class="font-bold text-gray-900 dark:text-gray-100 truncate text-[12px]" x-text="item.title"></p>
+                                    <p class="font-bold text-gray-900 dark:text-gray-100 truncate text-[12px]" x-text="item.data?.title || 'Thông báo'"></p>
                                     <span class="w-2 h-2 rounded-full bg-orange-500 shrink-0"></span>
                                 </div>
-                                <p class="text-gray-600 dark:text-gray-300 line-clamp-2 mt-1 text-[11px] leading-relaxed" x-text="item.message"></p>
+                                <p class="text-gray-600 dark:text-gray-300 line-clamp-2 mt-1 text-[11px] leading-relaxed" x-text="item.data?.message || ''"></p>
                                 <div class="flex items-center justify-between gap-1 mt-2 text-[10px] text-gray-400">
                                     <span x-text="item.created_at_human"></span>
                                     <span class="text-orange-500 font-semibold group-hover:underline">Xem chi tiết →</span>
@@ -389,7 +549,7 @@ class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3 pointer-events-
                         </div>
                         <div class="min-w-0">
                             <p class="font-bold text-xs truncate leading-tight" x-text="activePartner.name"></p>
-                            <p class="text-[10px] text-blue-100 truncate" x-text="activePartner.academic_title || (activePartner.role === 'teacher' ? 'Giảng viên' : 'Sinh viên')"></p>
+                            <p class="text-[10px] text-blue-100 truncate" x-text="activePartner.academic_title || ({ teacher: 'Giảng viên', moderator: 'Kiểm duyệt viên', admin: 'Quản trị viên', student: 'Sinh viên' }[activePartner.role] || '')"></p>
                         </div>
                     </div>
                 </template>
@@ -405,6 +565,12 @@ class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3 pointer-events-
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                         <span>Tạo tin</span>
                     </button>
+                </template>
+                <template x-if="view === 'chat' && activePartner && isAuth">
+                    <button type="button" @click="toggleBlockPartner()"
+                            class="px-2 py-1 rounded-lg text-[11px] font-semibold transition"
+                            :class="isBlockedByMe ? 'bg-emerald-500/80 hover:bg-emerald-500 text-white' : 'bg-white/15 hover:bg-red-500/80 text-white'"
+                            x-text="isBlockedByMe ? 'Bỏ chặn' : 'Chặn'"></button>
                 </template>
                 <button type="button" @click="activeBubble = null" class="p-1 rounded-lg hover:bg-white/20 text-white transition">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -441,11 +607,15 @@ class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3 pointer-events-
 
                     {{-- Danh sách hộp thư --}}
                     <div class="flex-1 overflow-y-auto space-y-2 pr-0.5">
+                        <template x-if="chatError">
+                            <p class="rounded-xl border border-red-200 bg-red-50 p-3 text-center text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300" role="alert" x-text="chatError"></p>
+                        </template>
+
                         <template x-if="loadingConversations">
                             <div class="py-12 text-center text-xs text-gray-400">Đang tải cuộc trò chuyện...</div>
                         </template>
 
-                        <template x-if="!loadingConversations && conversations.length === 0">
+                        <template x-if="!loadingConversations && !chatError && conversations.length === 0">
                             <div class="py-12 text-center space-y-2.5 rounded-xl border border-dashed border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/50 p-4">
                                 <div class="text-3xl">✉️</div>
                                 <p class="text-xs font-bold text-gray-800 dark:text-gray-200">Chưa có tin nhắn riêng nào</p>
@@ -482,7 +652,7 @@ class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3 pointer-events-
                                             <div class="flex items-center justify-between gap-1">
                                                 <div class="flex items-center gap-1.5 min-w-0">
                                                     <span class="font-bold text-gray-900 dark:text-gray-100 truncate text-[12px]" x-text="c.partner.name"></span>
-                                                    <template x-if="c.partner.role === 'teacher' || c.partner.academic_title">
+                                                    <template x-if="c.partner.role === 'teacher'">
                                                         <span class="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-sky-100 dark:bg-sky-950 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 shrink-0">
                                                             Giảng viên
                                                         </span>
@@ -504,6 +674,12 @@ class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3 pointer-events-
                                     </div>
                                 </template>
                             </div>
+                        </template>
+                        <template x-if="hasMoreConversations">
+                            <button type="button" @click="fetchConversations(false)" :disabled="loadingMoreConversations"
+                                    class="w-full rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 py-2 text-xs font-semibold text-blue-600 dark:text-blue-400 disabled:opacity-50">
+                                <span x-text="loadingMoreConversations ? 'Đang tải...' : 'Tải thêm hội thoại'"></span>
+                            </button>
                         </template>
                     </div>
                 </div>
@@ -542,7 +718,7 @@ class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3 pointer-events-
                                 </template>
                                 <div class="min-w-0 flex-1">
                                     <p class="font-bold text-xs truncate text-gray-900 dark:text-gray-100" x-text="u.name"></p>
-                                    <p class="text-[10px] text-gray-400 truncate mt-0.5" x-text="u.academic_title || (u.role === 'teacher' ? 'Giảng viên' : 'Sinh viên')"></p>
+                                    <p class="text-[10px] text-gray-400 truncate mt-0.5" x-text="u.academic_title || ({ teacher: 'Giảng viên', moderator: 'Kiểm duyệt viên', admin: 'Quản trị viên', student: 'Sinh viên' }[u.role] || '')"></p>
                                 </div>
                                 <span class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 text-[11px] font-bold shrink-0">
                                     Nhắn tin
@@ -558,6 +734,15 @@ class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3 pointer-events-
                 <div class="flex-1 flex flex-col min-h-0">
                     {{-- Khung cuộn tin nhắn có viền phân cách --}}
                     <div x-ref="chatMessagesContainer" class="flex-1 overflow-y-auto p-3 space-y-2.5">
+                        <template x-if="!loadingMessages && hasMoreMessages">
+                            <div class="text-center pb-1">
+                                <button type="button" @click="loadOlderMessages()" :disabled="loadingOlderMessages"
+                                        class="px-3 py-1 rounded-full text-[11px] font-semibold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-blue-600 dark:text-blue-400 hover:bg-blue-50 transition">
+                                    <span x-text="loadingOlderMessages ? 'Đang tải...' : 'Tải tin nhắn cũ hơn'"></span>
+                                </button>
+                            </div>
+                        </template>
+
                         <template x-if="loadingMessages">
                             <div class="py-12 text-center text-xs text-gray-400">Đang tải cuộc trò chuyện...</div>
                         </template>
@@ -578,14 +763,41 @@ class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3 pointer-events-
                                         : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-gray-100 rounded-bl-xs'">
                                     <p class="whitespace-pre-wrap break-words" x-text="m.body"></p>
                                 </div>
-                                <span class="text-[9px] text-gray-400 mt-1 px-1 font-medium" x-text="m.created_at_human"></span>
+                                <div class="flex items-center gap-2 mt-1 px-1">
+                                    <span class="text-[9px] text-gray-400 font-medium" x-text="m.created_at_human"></span>
+                                    <template x-if="m.is_mine">
+                                        <button type="button" @click.stop="recallMessage(m.id)"
+                                                class="text-[9px] text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors">
+                                            Thu hồi
+                                        </button>
+                                    </template>
+                                    <template x-if="!m.is_mine && !m.is_reported">
+                                        <button type="button" @click.stop="reportMessage(m.id)"
+                                                class="text-[9px] text-gray-400 hover:text-red-600 dark:hover:text-red-400">
+                                            Báo cáo
+                                        </button>
+                                    </template>
+                                    <template x-if="m.is_reported">
+                                        <span class="text-[9px] text-amber-600 dark:text-amber-400">Đã báo cáo</span>
+                                    </template>
+                                </div>
                             </div>
                         </template>
                     </div>
 
                     {{-- Ô nhập tin nhắn có khung viền rõ ràng --}}
                     <div class="p-2.5 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 shrink-0">
-                        <form @submit.prevent="sendMessage()" class="flex items-center gap-2">
+                        <template x-if="activePartner?.is_banned">
+                            <p class="text-center text-[11px] text-amber-600 dark:text-amber-400 font-medium py-1">Tài khoản này đang bị tạm khóa, không thể nhắn tin.</p>
+                        </template>
+                        <template x-if="!activePartner?.is_banned && (isBlockedByMe || hasBlockedMe)">
+                            <p class="text-center text-[11px] text-red-600 dark:text-red-400 font-medium py-1"
+                               x-text="isBlockedByMe ? 'Bạn đã chặn người dùng này. Bấm \"Bỏ chặn\" ở trên để nhắn lại.' : 'Bạn không thể gửi tin nhắn cho người dùng này.'"></p>
+                        </template>
+                        <template x-if="chatError">
+                            <p class="text-[11px] text-red-600 dark:text-red-400 font-medium mb-1.5" x-text="chatError"></p>
+                        </template>
+                        <form x-show="!activePartner?.is_banned && !isBlockedByMe && !hasBlockedMe" @submit.prevent="sendMessage()" class="flex items-center gap-2">
                             <input type="text"
                                    x-model="newMessage"
                                    placeholder="Nhập tin nhắn..."

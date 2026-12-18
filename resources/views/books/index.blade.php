@@ -42,6 +42,10 @@
             <div class="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300 font-medium">
                 ✓ Đã đăng thông tin sách thành công.
             </div>
+        @elseif(session('status') === 'book-withdrawn')
+            <div class="rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 px-4 py-3 text-sm text-amber-800 dark:text-amber-300 font-medium">
+                ✓ Đã thu hồi bài đăng sách.
+            </div>
         @endif
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -80,6 +84,18 @@
                                 <span class="text-gray-400">LH: {{ $book->contact }}</span>
                             @endif
                         </div>
+                        @auth
+                            @if(auth()->id() === $book->user_id || auth()->user()->isModerator())
+                                <div class="pt-2 flex justify-end">
+                                    <form method="POST" action="{{ route('books.withdraw', $book) }}" onsubmit="return confirm('Thu hồi bài đăng sách này?');">
+                                        @csrf
+                                        <button type="submit" class="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 transition hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-900/50">
+                                            Thu hồi
+                                        </button>
+                                    </form>
+                                </div>
+                            @endif
+                        @endauth
                     </div>
                 </article>
             @empty

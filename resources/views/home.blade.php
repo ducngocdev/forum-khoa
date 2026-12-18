@@ -19,13 +19,22 @@
                     <!-- Form tìm kiếm lớn & Nút đăng bài -->
                     <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                         <form action="{{ route('questions.index') }}" method="GET" class="relative flex-1 group">
-                            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-blue-300 group-focus-within:text-blue-500 transition-colors">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                                </svg>
+                            <div class="flex items-center rounded-xl border border-white/20 bg-white/95 shadow-lg transition-all duration-200 focus-within:ring-2 focus-within:ring-blue-400">
+                                <span class="ml-3.5 flex shrink-0 items-center text-blue-300 transition-colors group-focus-within:text-blue-500" aria-hidden="true">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                    </svg>
+                                </span>
+                                <input id="home-question-search" type="search" name="q" autocomplete="off" enterkeyhint="search"
+                                       placeholder="Tìm kiếm câu hỏi, môn học, từ khóa..."
+                                       class="w-full min-w-0 appearance-none rounded-xl border-0 bg-transparent py-3 pl-3 pr-2 text-sm text-gray-900 placeholder-gray-400 shadow-none focus:outline-none focus:ring-0 sm:text-base">
+                                <button type="submit" aria-label="Tìm kiếm" title="Tìm kiếm"
+                                        class="mr-1.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-blue-700 transition-colors hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                                    </svg>
+                                </button>
                             </div>
-                            <input type="text" name="q" placeholder="Tìm kiếm câu hỏi, môn học, từ khóa..."
-                                   class="w-full pl-11 pr-4 py-3 bg-white/95 text-gray-900 rounded-xl shadow-lg border border-white/20 focus:outline-none focus:ring-2 focus:ring-blue-400 placeholder-gray-400 text-sm sm:text-base transition-all duration-200">
                         </form>
 
                         @auth
@@ -83,6 +92,16 @@
     </div>
 
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+        @if($errors->any())
+            <div role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                {{ $errors->first() }}
+            </div>
+        @endif
+        @if(session('status'))
+            <div role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+                {{ session('status') }}
+            </div>
+        @endif
         <!-- Hàng thẻ thống kê phối màu sinh động & hiệu ứng Glassmorphism -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
             <div class="reveal stagger-item stat-card group bg-white/90 dark:bg-gray-800/90 backdrop-blur-md rounded-2xl p-5 border border-gray-100 dark:border-gray-700/80 shadow-sm hover:shadow-md transition-all duration-300 flex items-center gap-4">
@@ -231,7 +250,7 @@
                         <h3 class="font-extrabold text-blue-900 dark:text-blue-200 text-xs uppercase tracking-wider">Cơ chế điểm uy tín</h3>
                     </div>
                     <p class="leading-relaxed text-gray-600 dark:text-gray-300">
-                        Tham gia tích cực để nhận điểm: <strong class="text-blue-700 dark:text-blue-300">+10 đ</strong> khi câu trả lời hữu ích, <strong class="text-emerald-700 dark:text-emerald-400">+15 đ</strong> khi được chấp nhận làm đáp án chuẩn!
+                        Tham gia tích cực để nhận điểm: <strong class="text-blue-700 dark:text-blue-300">+5 đ</strong> khi bài viết/câu trả lời hữu ích (<strong class="text-rose-600 dark:text-rose-400">−5 đ</strong> nếu chưa đạt), <strong class="text-emerald-700 dark:text-emerald-400">+10 đ</strong> khi được chấp nhận làm đáp án chuẩn!
                     </p>
                 </section>
 

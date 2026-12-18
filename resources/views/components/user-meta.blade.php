@@ -1,7 +1,15 @@
 @props(['user', 'time' => null, 'action' => null, 'isAnonymous' => false, 'canSeeAuthor' => false])
 
 @php
-    $details = collect([$user?->academic_title, $user?->study_year, $user?->class_name])->filter()->join(' · ');
+    $role = data_get($user, 'role');
+    $academicTitle = mb_strtolower(trim((string) data_get($user, 'academic_title')));
+    $isDuplicateBadge = ($role === 'teacher' && in_array($academicTitle, ['giảng viên', 'giáo viên'], true))
+        || ($role === 'student' && data_get($user, 'role_assigned', false) && $academicTitle === 'sinh viên');
+    $details = collect([
+        $isDuplicateBadge ? null : $user?->academic_title,
+        $user?->study_year,
+        $user?->class_name,
+    ])->filter()->join(' · ');
 @endphp
 
 @if($isAnonymous && !$canSeeAuthor)
@@ -22,7 +30,7 @@
     <div {{ $attributes->merge(['class' => 'flex items-center gap-2 text-xs text-gray-500 flex-wrap']) }}>
         <x-user-avatar :user="$user" size="w-7 h-7" text-size="text-[11px]" />
         @if($user)
-            <a href="{{ route('users.show', $user) }}" class="font-semibold text-gray-800 dark:text-gray-200 hover:text-blue-600">
+            <a href="{{ route('users.show', $user) }}" class="font-bold text-slate-900 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
                 {{ $user->name }}
             </a>
             @if($isAnonymous)

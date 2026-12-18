@@ -104,7 +104,7 @@
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div class="rounded-lg bg-gray-50 p-3">
           <div class="text-xs text-gray-500">Vai trò / học vị</div>
-          <div class="mt-1 text-sm font-semibold text-gray-900">{{ $user->academic_title ?: 'Chưa cập nhật' }}</div>
+          <div class="mt-1 text-sm font-semibold text-gray-900">{{ $user->academic_title ?: '' }}</div>
         </div>
         <div class="rounded-lg bg-gray-50 p-3">
           <div class="text-xs text-gray-500">Lớp / đơn vị</div>
@@ -298,10 +298,13 @@
       @php
         $labels = [
           'vote' => 'Được bình chọn',
+          'vote_cancelled' => 'Hủy bình chọn',
+          'vote_changed' => 'Đổi bình chọn',
           'accepted' => 'Câu trả lời được chấp nhận',
           'accept' => 'Chấp nhận câu trả lời',
           'unaccept' => 'Bị bỏ chấp nhận',
           'content_removed' => 'Nội dung bị ẩn do vi phạm',
+          'content_restored' => 'Nội dung được khôi phục (hoàn điểm)',
         ];
       @endphp
       <div class="divide-y divide-gray-100">

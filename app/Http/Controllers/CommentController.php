@@ -3,6 +3,7 @@ namespace App\Http\Controllers;
 
 use App\Support\Forum;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class CommentController extends Controller
 {
@@ -10,6 +11,14 @@ class CommentController extends Controller
     {
         $d = $r->validate(['type' => 'required|in:question,answer', 'id' => 'required|integer', 'body' => 'required|string|min:3|max:1000']);
         $target = Forum::resolve($d['type'], $d['id']);
+        abort_if(Forum::isHiddenContent($target), 404);
+
+        if (Forum::hasRecentDuplicate($target->comments(), $r->user()->id, 'body', $d['body'])) {
+            throw ValidationException::withMessages([
+                'body' => 'Bạn vừa gửi bình luận giống hệt nội dung này.',
+            ]);
+        }
+
         $comment = $target->comments()->create(['user_id' => $r->user()->id, 'body' => $d['body']]);
         if ($target->user_id !== $r->user()->id) {
             $target->user->notify(new \App\Notifications\NewCommentNotification($comment, $target));
@@ -37,7 +46,8 @@ class CommentController extends Controller
 
     public function destroy(Request $r, \App\Models\Comment $comment)
     {
-        abort_unless($comment->user_id === $r->user()->id, 403);
+        abort_unless($comment->user_id === $r->user()->id || $r->user()->isModerator(), 403);
+        abort_if(Forum::isHiddenContent($comment), 404);
         $comment->update(['is_hidden' => true]);
         return back()->with('status', 'Đã thu hồi bình luận.');
     }

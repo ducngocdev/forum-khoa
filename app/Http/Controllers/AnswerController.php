@@ -1,17 +1,26 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Answer, Question};
-use App\Services\AcceptedAnswerService;
+use App\Models\{Answer, AuditLog, Question};
+use App\Services\{AcceptedAnswerService, VoteService};
+use App\Support\Forum;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AnswerController extends Controller
 {
     public function store(Request $r, Question $question)
     {
-        abort_if($question->is_hidden, 404);
-        $d = $r->validate(['body' => 'required|string|min:10']);
+        abort_if(Forum::isHiddenContent($question), 404);
+        $d = $r->validate(['body' => 'required|string']);
+
+        if (Forum::hasRecentDuplicate($question->answers(), $r->user()->id, 'body', $d['body'])) {
+            throw ValidationException::withMessages([
+                'body' => 'Bạn vừa gửi câu trả lời giống hệt nội dung này, vui lòng tránh gửi trùng lặp.',
+            ]);
+        }
+
         $answer = $question->answers()->create(['user_id' => $r->user()->id, 'body' => $d['body']]);
 
         if ($question->user_id !== $r->user()->id) {
@@ -44,18 +53,26 @@ class AnswerController extends Controller
     {
         $question = $answer->question;
         abort_unless($question->user_id === $r->user()->id, 403);
-        abort_if($question->is_hidden || $answer->is_hidden, 404);
+        abort_if(Forum::isHiddenContent($answer), 404);
 
         AcceptedAnswerService::toggle($question, $answer);
+
+        if ($r->expectsJson()) {
+            $acceptedAnswerId = $question->fresh()->accepted_answer_id;
+            return response()->json([
+                'accepted_answer_id' => $acceptedAnswerId ? (int) $acceptedAnswerId : null,
+            ]);
+        }
+
         return back();
     }
 
     public function update(Request $r, Answer $answer)
     {
         abort_unless($answer->user_id === $r->user()->id || $r->user()->isModerator(), 403);
-        abort_if($answer->is_hidden, 404);
+        abort_if(Forum::isHiddenContent($answer), 404);
 
-        $d = $r->validate(['body' => 'required|string|min:10']);
+        $d = $r->validate(['body' => 'required|string']);
         $answer->update(['body' => $d['body']]);
 
         if ($r->expectsJson() || $r->ajax()) {
@@ -72,11 +89,32 @@ class AnswerController extends Controller
 
     public function destroy(Request $r, Answer $answer)
     {
-        abort_unless($answer->user_id === $r->user()->id, 403);
-        DB::transaction(function () use ($answer) {
-            AcceptedAnswerService::clearForAnswer($answer);
-            $answer->update(['is_hidden' => true]);
+        abort_unless($answer->user_id === $r->user()->id || $r->user()->isModerator(), 403);
+        abort_if(Forum::isHiddenContent($answer), 404);
+
+        DB::transaction(function () use ($answer, $r) {
+            $lockedQuestion = Question::query()->lockForUpdate()->findOrFail($answer->question_id);
+            $lockedAnswer = Answer::query()->lockForUpdate()->findOrFail($answer->id);
+            abort_if($lockedAnswer->is_hidden || $lockedQuestion->is_hidden, 404);
+
+            $metadata = [];
+            if ($lockedQuestion->accepted_answer_id === $lockedAnswer->id) {
+                $metadata['accepted_answer_id_before_hide'] = $lockedAnswer->id;
+                $metadata['accepted_at_before_hide'] = $lockedQuestion->accepted_at?->toIso8601String();
+            }
+            AcceptedAnswerService::clearForAnswer($lockedAnswer);
+            $metadata['vote_reputation_change'] = VoteService::revokeReputationForContent($lockedAnswer);
+            $lockedAnswer->update(['is_hidden' => true]);
+            AuditLog::record(
+                $r->user(),
+                'content.withdrawn',
+                $lockedAnswer,
+                'Câu trả lời #' . $lockedAnswer->id,
+                'Tác giả thu hồi câu trả lời.',
+                $metadata
+            );
         });
-        return back()->with('status', 'Đã thu hồi câu trả lời.');
+
+        return back()->with('status', 'Đã thu hồi câu trả lời; điểm uy tín từ các bình chọn đã được điều chỉnh.');
     }
 }

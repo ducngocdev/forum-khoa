@@ -49,6 +49,12 @@
                 </select>
                 <button class="inline-flex justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Lọc tài khoản</button>
             </form>
+            <div class="px-4 py-2 bg-gray-50/70 border-b border-gray-100 text-xs text-gray-500 flex items-center justify-between">
+                <span>Đang hiển thị <strong>{{ number_format($users->count()) }}</strong> / <strong>{{ number_format($users->total()) }}</strong> tài khoản phù hợp</span>
+                @if(request()->filled('search') || (request('status', 'all') !== 'all'))
+                    <a href="{{ route('admin.users.index') }}" class="text-blue-600 hover:underline font-medium">Xóa bộ lọc</a>
+                @endif
+            </div>
 
             <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-gray-100 text-sm">
@@ -71,10 +77,18 @@
                                     <div class="text-[11px] text-gray-400 mt-0.5">ID: {{ $user->id }}</div>
                                 </td>
                                 <td class="px-4 py-3">
-                                    @php($roleLabels = ['admin' => 'Quản trị viên', 'moderator' => 'Kiểm duyệt viên', 'student' => 'Sinh viên'])
-                                    <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium {{ $user->isAdmin() ? 'bg-violet-50 text-violet-700' : ($user->role === 'moderator' ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-700') }}">
-                                        {{ $roleLabels[$user->role] ?? $user->role }}
-                                    </span>
+                                    @php($roleLabels = ['admin' => 'Quản trị viên', 'moderator' => 'Kiểm duyệt viên', 'teacher' => 'Giảng viên', 'student' => 'Sinh viên'])
+                                    @php($roleClasses = [
+                                        'admin' => 'bg-violet-50 text-violet-700',
+                                        'moderator' => 'bg-blue-50 text-blue-700',
+                                        'teacher' => 'bg-sky-50 text-sky-700',
+                                        'student' => 'bg-gray-100 text-gray-700',
+                                    ])
+                                    @if($user->role_assigned)
+                                        <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium {{ $roleClasses[$user->role] ?? 'bg-gray-100 text-gray-700' }}">
+                                            {{ $roleLabels[$user->role] ?? $user->role }}
+                                        </span>
+                                    @endif
                                 </td>
                                 <td class="px-4 py-3 text-gray-700">{{ number_format($user->display_reputation) }}</td>
                                 <td class="px-4 py-3">
@@ -84,10 +98,26 @@
                                 </td>
                                 <td class="px-4 py-3 text-gray-500 whitespace-nowrap">{{ $user->created_at?->format('d/m/Y') ?? '—' }}</td>
                                 <td class="px-4 py-3">
-                                    <div class="flex justify-end gap-2">
+                                    <div class="flex flex-wrap justify-end items-center gap-2">
                                         @if(auth()->id() === $user->id)
                                             <span class="text-xs text-gray-400 self-center">Tài khoản của bạn</span>
                                         @else
+                                            @if($user->role === 'admin')
+                                                <span class="text-xs text-gray-400 self-center" title="Vai trò quản trị viên không thể thay đổi">Vai trò đã khóa</span>
+                                            @else
+                                                <form method="POST" action="{{ route('admin.users.role', $user) }}" class="inline-flex items-center gap-1">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <label class="sr-only" for="role-{{ $user->id }}">Vai trò cho {{ $user->name }}</label>
+                                                    <select id="role-{{ $user->id }}" name="role" class="rounded-lg border-gray-300 py-1 pl-2 pr-7 text-xs focus:border-blue-500 focus:ring-blue-500">
+                                                        <option value="" @selected(!$user->role_assigned)>Chưa gán</option>
+                                                        @foreach($roleLabels as $roleValue => $roleText)
+                                                            <option value="{{ $roleValue }}" @selected($user->role_assigned && $user->role === $roleValue)>{{ $roleText }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                    <button class="rounded-lg border border-blue-200 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50">Lưu quyền</button>
+                                                </form>
+                                            @endif
                                             @if($user->is_banned)
                                                 <form method="POST" action="{{ route('admin.users.unlock', $user) }}">
                                                     @csrf
@@ -122,6 +152,29 @@
             @if($users->hasPages())
                 <div class="border-t border-gray-100 p-4">{{ $users->links() }}</div>
             @endif
+        </section>
+
+        <section class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
+            <div class="px-4 py-3 border-b border-gray-100 flex items-center justify-between">
+                <h2 class="text-sm font-bold text-gray-900">Nhật ký quản trị (Audit Log)</h2>
+                <span class="text-xs text-gray-400">15 thao tác gần nhất</span>
+            </div>
+            <div class="divide-y divide-gray-100 text-sm">
+                @forelse($auditLogs ?? collect() as $log)
+                    <div class="px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                        <div>
+                            <span class="font-semibold text-gray-900">{{ $log->actor?->name ?? 'Hệ thống' }}</span>
+                            <span class="text-gray-600">— {{ $log->reason ?? $log->action }}</span>
+                            @if($log->target_label)
+                                <span class="font-medium text-blue-700">({{ $log->target_label }})</span>
+                            @endif
+                        </div>
+                        <span class="text-xs text-gray-400 whitespace-nowrap">{{ $log->created_at->diffForHumans() }}</span>
+                    </div>
+                @empty
+                    <p class="px-4 py-6 text-center text-xs text-gray-400">Chưa có thao tác quản trị nào được ghi nhận.</p>
+                @endforelse
+            </div>
         </section>
     </div>
 </x-app-layout>

@@ -2,6 +2,9 @@
 
 @php
     $role = data_get($user, 'role');
+    if ($role === 'student' && !data_get($user, 'role_assigned', false)) {
+        $role = null;
+    }
     $academicTitleLabel = trim((string) data_get($user, 'academic_title'));
     $academicTitle = mb_strtolower($academicTitleLabel);
     [$label, $badgeClass] = match (true) {
