@@ -91,7 +91,10 @@
         if (!this.isAuth || this.syncingCounts) return;
         this.syncingCounts = true;
         try {
-            const res = await fetch('{{ route('chat.unread-counts') }}');
+            const res = await fetch('{{ route('chat.unread-counts') }}', {
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+            });
             if (!res.ok) throw new Error(`Count sync failed: ${res.status}`);
             const data = await res.json();
             this.unreadMessages = data.unread_messages;

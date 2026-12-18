@@ -212,6 +212,15 @@ class DirectChatTest extends TestCase
             ->assertJsonPath('unread_notifications', 0);
     }
 
+    public function test_opening_unread_counts_as_a_page_returns_to_the_forum(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->get(route('chat.unread-counts'), ['Accept' => 'text/html'])
+            ->assertRedirect(route('questions.index'));
+    }
+
     public function test_search_users_for_chat(): void
     {
         $user = User::factory()->create(['name' => 'Nguyễn Minh Quân']);

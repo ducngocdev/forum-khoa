@@ -1,10 +1,11 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Answer, Question};
-use App\Services\AcceptedAnswerService;
+use App\Models\{Answer, AuditLog, Question};
+use App\Services\{AcceptedAnswerService, VoteService};
 use App\Support\Forum;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class AnswerController extends Controller
@@ -90,8 +91,30 @@ class AnswerController extends Controller
     {
         abort_unless($answer->user_id === $r->user()->id || $r->user()->isModerator(), 403);
         abort_if(Forum::isHiddenContent($answer), 404);
-        AcceptedAnswerService::clearForAnswer($answer);
-        $answer->update(['is_hidden' => true]);
-        return back()->with('status', 'Đã thu hồi câu trả lời.');
+
+        DB::transaction(function () use ($answer, $r) {
+            $lockedQuestion = Question::query()->lockForUpdate()->findOrFail($answer->question_id);
+            $lockedAnswer = Answer::query()->lockForUpdate()->findOrFail($answer->id);
+            abort_if($lockedAnswer->is_hidden || $lockedQuestion->is_hidden, 404);
+
+            $metadata = [];
+            if ($lockedQuestion->accepted_answer_id === $lockedAnswer->id) {
+                $metadata['accepted_answer_id_before_hide'] = $lockedAnswer->id;
+                $metadata['accepted_at_before_hide'] = $lockedQuestion->accepted_at?->toIso8601String();
+            }
+            AcceptedAnswerService::clearForAnswer($lockedAnswer);
+            $metadata['vote_reputation_change'] = VoteService::revokeReputationForContent($lockedAnswer);
+            $lockedAnswer->update(['is_hidden' => true]);
+            AuditLog::record(
+                $r->user(),
+                'content.withdrawn',
+                $lockedAnswer,
+                'Câu trả lời #' . $lockedAnswer->id,
+                'Tác giả thu hồi câu trả lời.',
+                $metadata
+            );
+        });
+
+        return back()->with('status', 'Đã thu hồi câu trả lời; điểm uy tín từ các bình chọn đã được điều chỉnh.');
     }
 }

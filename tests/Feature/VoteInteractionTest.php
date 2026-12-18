@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\Question;
+use App\Models\{Answer, Question};
 use App\Models\Subject;
 use App\Models\User;
 use App\Models\Vote;
@@ -193,10 +193,208 @@ class VoteInteractionTest extends TestCase
             VoteService::cast($voter, $question, 1);
         }
 
+        $suspiciousVote = Vote::where('votable_type', Question::class)
+            ->where('votable_id', $questions[VoteService::RING_LIMIT]->id)
+            ->firstOrFail();
+
         $this->actingAs($moderator)
             ->get(route('moderation'))
             ->assertOk()
-            ->assertSee('Tài khoản dồn nhiều phiếu cho cùng một tác giả trong 24 giờ.');
+            ->assertSee('Tài khoản dồn nhiều phiếu cho cùng một tác giả trong 24 giờ.')
+            ->assertSee(route('moderation.votes.approve', $suspiciousVote), false)
+            ->assertSee(route('moderation.votes.destroy', $suspiciousVote), false);
+    }
+
+    public function test_moderator_can_approve_suspicious_vote_and_apply_points_once(): void
+    {
+        $author = User::factory()->create();
+        $voter = User::factory()->create();
+        $moderator = User::factory()->create(['role' => 'moderator']);
+        [$question, $vote] = $this->createAuthorConcentrationVote($author, $voter);
+
+        $this->actingAs($moderator)
+            ->from(route('moderation'))
+            ->post(route('moderation.votes.approve', $vote))
+            ->assertRedirect(route('moderation'))
+            ->assertSessionHas('status', 'Đã duyệt phiếu; điểm bài viết và điểm uy tín đã được cập nhật.');
+
+        $this->assertFalse($vote->fresh()->is_suspicious);
+        $this->assertNull($vote->fresh()->suspicion_reasons);
+        $this->assertSame(1, $question->fresh()->score);
+        $this->assertSame(30, $author->fresh()->reputation);
+        $this->assertDatabaseHas('reputation_logs', [
+            'user_id' => $author->id,
+            'action' => 'vote_approved',
+            'points' => 5,
+            'source_id' => $question->id,
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_id' => $moderator->id,
+            'action' => 'moderation.vote_approved',
+            'target_id' => $vote->id,
+        ]);
+
+        $this->from(route('moderation'))
+            ->post(route('moderation.votes.approve', $vote))
+            ->assertSessionHas('error', 'Phiếu này đã được xử lý trước đó.');
+        $this->assertSame(30, $author->fresh()->reputation);
+    }
+
+    public function test_moderator_can_remove_suspicious_vote_without_changing_reputation(): void
+    {
+        $author = User::factory()->create();
+        $voter = User::factory()->create();
+        $moderator = User::factory()->create(['role' => 'moderator']);
+        [$question, $vote] = $this->createAuthorConcentrationVote($author, $voter);
+
+        $this->actingAs($moderator)
+            ->from(route('moderation'))
+            ->delete(route('moderation.votes.destroy', $vote))
+            ->assertRedirect(route('moderation'))
+            ->assertSessionHas('status', 'Đã loại bỏ phiếu nghi vấn; phiếu không được tính điểm.');
+
+        $this->assertDatabaseMissing('votes', ['id' => $vote->id]);
+        $this->assertSame(25, $author->fresh()->reputation);
+        $this->assertSame(0, $question->fresh()->score);
+        $this->assertDatabaseHas('audit_logs', [
+            'actor_id' => $moderator->id,
+            'action' => 'moderation.vote_removed',
+            'target_id' => $vote->id,
+        ]);
+    }
+
+    public function test_approving_suspicious_downvote_deducts_reputation(): void
+    {
+        $author = User::factory()->create();
+        $voter = User::factory()->create(['reputation' => 20]);
+        $moderator = User::factory()->create(['role' => 'moderator']);
+        [$question, $vote] = $this->createAuthorConcentrationVote($author, $voter, -1);
+
+        $this->actingAs($moderator)
+            ->post(route('moderation.votes.approve', $vote))
+            ->assertRedirect();
+
+        $this->assertSame(-1, $question->fresh()->score);
+        $this->assertSame(-30, $author->fresh()->reputation);
+        $this->assertDatabaseHas('reputation_logs', [
+            'user_id' => $author->id,
+            'action' => 'vote_approved',
+            'points' => -5,
+            'source_id' => $question->id,
+        ]);
+    }
+
+    public function test_withdrawing_question_revokes_net_vote_reputation(): void
+    {
+        $author = User::factory()->create();
+        $voter = User::factory()->create();
+        $question = $this->createQuestion($author);
+
+        VoteService::cast($voter, $question, 1);
+        $this->assertSame(5, $author->fresh()->reputation);
+
+        $this->actingAs($author)
+            ->delete(route('questions.destroy', $question))
+            ->assertRedirect(route('questions.index'));
+
+        $this->assertTrue($question->fresh()->is_hidden);
+        $this->assertSame(0, $author->fresh()->reputation);
+        $this->assertDatabaseHas('reputation_logs', [
+            'user_id' => $author->id,
+            'action' => 'content_withdrawn',
+            'points' => -5,
+            'source_type' => Question::class,
+            'source_id' => $question->id,
+        ]);
+    }
+
+    public function test_withdrawing_answer_revokes_net_vote_reputation(): void
+    {
+        $author = User::factory()->create();
+        $voter = User::factory()->create();
+        $question = $this->createQuestion(User::factory()->create());
+        $answer = Answer::create([
+            'question_id' => $question->id,
+            'user_id' => $author->id,
+            'body' => 'Câu trả lời này nhận được phiếu bầu.',
+        ]);
+
+        VoteService::cast($voter, $answer, 1);
+        $this->assertSame(5, $author->fresh()->reputation);
+
+        $this->actingAs($author)
+            ->delete(route('answers.destroy', $answer))
+            ->assertRedirect();
+
+        $this->assertTrue($answer->fresh()->is_hidden);
+        $this->assertSame(0, $author->fresh()->reputation);
+        $this->assertDatabaseHas('reputation_logs', [
+            'user_id' => $author->id,
+            'action' => 'content_withdrawn',
+            'points' => -5,
+            'source_type' => Answer::class,
+            'source_id' => $answer->id,
+        ]);
+    }
+
+    public function test_restoring_withdrawn_question_restores_vote_reputation_once(): void
+    {
+        $author = User::factory()->create();
+        $voter = User::factory()->create();
+        $moderator = User::factory()->create(['role' => 'moderator']);
+        $question = $this->createQuestion($author);
+
+        VoteService::cast($voter, $question, 1);
+        $this->actingAs($author)->delete(route('questions.destroy', $question));
+        $this->assertSame(0, $author->fresh()->reputation);
+
+        $this->actingAs($moderator)
+            ->post(route('moderation.restore', ['type' => 'question', 'id' => $question->id]))
+            ->assertRedirect();
+
+        $this->assertFalse($question->fresh()->is_hidden);
+        $this->assertSame(5, $author->fresh()->reputation);
+
+        $this->post(route('moderation.restore', ['type' => 'question', 'id' => $question->id]));
+        $this->assertSame(5, $author->fresh()->reputation);
+    }
+
+    public function test_restoring_withdrawn_answer_restores_vote_reputation(): void
+    {
+        $author = User::factory()->create();
+        $voter = User::factory()->create();
+        $moderator = User::factory()->create(['role' => 'moderator']);
+        $question = $this->createQuestion(User::factory()->create());
+        $answer = Answer::create([
+            'question_id' => $question->id,
+            'user_id' => $author->id,
+            'body' => 'Câu trả lời này nhận được phiếu bầu.',
+        ]);
+
+        VoteService::cast($voter, $answer, 1);
+        $this->actingAs($author)->delete(route('answers.destroy', $answer));
+        $this->assertSame(0, $author->fresh()->reputation);
+
+        $this->actingAs($moderator)
+            ->post(route('moderation.restore', ['type' => 'answer', 'id' => $answer->id]))
+            ->assertRedirect();
+
+        $this->assertFalse($answer->fresh()->is_hidden);
+        $this->assertSame(5, $author->fresh()->reputation);
+    }
+
+    public function test_non_moderator_cannot_resolve_suspicious_vote(): void
+    {
+        $author = User::factory()->create();
+        $voter = User::factory()->create();
+        $student = User::factory()->create();
+        [, $vote] = $this->createAuthorConcentrationVote($author, $voter);
+
+        $this->actingAs($student)
+            ->post(route('moderation.votes.approve', $vote))
+            ->assertForbidden();
+
+        $this->assertTrue($vote->fresh()->is_suspicious);
     }
 
     public function test_signed_in_question_feed_renders_ajax_vote_controls(): void
@@ -225,5 +423,27 @@ class VoteInteractionTest extends TestCase
             'title' => 'A question title',
             'body' => 'A question body with enough detail.',
         ]);
+    }
+
+    /**
+     * @return array{0: Question, 1: Vote}
+     */
+    private function createAuthorConcentrationVote(User $author, User $voter, int $value = 1): array
+    {
+        $questions = [];
+
+        for ($i = 0; $i <= VoteService::RING_LIMIT; $i++) {
+            $questions[] = $this->createQuestion($author);
+        }
+
+        foreach ($questions as $question) {
+            VoteService::cast($voter, $question, $value);
+        }
+
+        $vote = Vote::where('votable_type', Question::class)
+            ->where('votable_id', $questions[VoteService::RING_LIMIT]->id)
+            ->firstOrFail();
+
+        return [$questions[VoteService::RING_LIMIT], $vote];
     }
 }

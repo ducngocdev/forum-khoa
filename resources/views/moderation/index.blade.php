@@ -6,6 +6,11 @@
         {{ session('status') }}
       </div>
     @endif
+    @if(session('error'))
+      <div role="alert" class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        {{ session('error') }}
+      </div>
+    @endif
 
     <section class="space-y-3 rounded-2xl border border-gray-200 bg-white/90 p-4 shadow-sm backdrop-blur-md dark:border-gray-700 dark:bg-gray-800/90 sm:p-5">
       <h3 class="text-lg font-semibold">Báo cáo chờ xử lý</h3>
@@ -92,14 +97,34 @@
         'legacy_flagged' => 'Phiếu đã bị đánh dấu nghi vấn trước khi lưu lý do chi tiết.',
       ])
       @forelse($suspicious as $v)
-        @php($author = optional($v->votable)->user)
+        @php($target = $v->votable)
+        @php($author = optional($target)->user)
         <div class="rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-900/50 dark:text-gray-300">
           {{ $v->user->name }} {{ $v->value > 0 ? 'bầu lên' : 'bầu xuống' }}
           @if($author){{ $author->name }}@else tác giả không còn tồn tại @endif
           · {{ $v->updated_at->diffForHumans() }}
+          @if($target)
+            @php($content = $target instanceof \App\Models\Question ? $target->title : $target->body)
+            @php($questionId = $target instanceof \App\Models\Answer ? $target->question_id : $target->id)
+            <p class="mt-2 text-sm text-gray-800 dark:text-gray-200">
+              Nội dung: {{ \Illuminate\Support\Str::limit(strip_tags((string) $content), 160) }}
+              <a class="text-blue-600 hover:underline" href="{{ route('questions.show', $questionId) }}{{ $target instanceof \App\Models\Answer ? '#answer-' . $target->id : '' }}">Xem bài</a>
+            </p>
+          @endif
           @foreach($v->suspicion_reasons ?? [] as $reason)
             <p class="mt-1 text-xs text-amber-700">{{ $suspicionReasonLabels[$reason] ?? 'Phiếu có dấu hiệu bất thường.' }}</p>
           @endforeach
+          <div class="mt-3 flex flex-wrap gap-2">
+            <form method="POST" action="{{ route('moderation.votes.approve', $v) }}">
+              @csrf
+              <button class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">Duyệt phiếu và tính điểm</button>
+            </form>
+            <form method="POST" action="{{ route('moderation.votes.destroy', $v) }}" onsubmit="return confirm('Loại bỏ phiếu này? Phiếu sẽ bị xóa và không được tính điểm.');">
+              @csrf
+              @method('DELETE')
+              <button class="rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100">Loại phiếu</button>
+            </form>
+          </div>
         </div>
       @empty
         <p class="text-sm text-gray-600">Không có phiếu bầu nghi vấn.</p>
@@ -108,6 +133,10 @@
 
     <section class="space-y-3 rounded-2xl border border-gray-200 bg-white/90 p-4 shadow-sm backdrop-blur-md dark:border-gray-700 dark:bg-gray-800/90 sm:p-5">
       @php($auditLogItems = $auditLogs ?? collect())
+      @php($auditActionLabels = [
+        'moderation.vote_approved' => 'Duyệt phiếu nghi vấn',
+        'moderation.vote_removed' => 'Loại phiếu nghi vấn',
+      ])
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="text-lg font-semibold">Nhật ký kiểm duyệt (Audit Log)</h3>
         @if($auditLogItems->isNotEmpty())
@@ -123,7 +152,7 @@
           <div class="min-w-0">
             <div class="text-xs text-gray-500">
               <span class="font-semibold text-gray-700">{{ $log->actor?->name ?? 'Hệ thống' }}</span> ·
-              <span>{{ $log->action }}</span> ·
+              <span>{{ $auditActionLabels[$log->action] ?? $log->action }}</span> ·
               <span>{{ $log->created_at->diffForHumans() }}</span>
             </div>
             <div class="text-sm text-gray-800 mt-1 break-words">

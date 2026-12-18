@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\User;
+use App\Rules\ValidGmailDomain;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
@@ -25,6 +26,8 @@ class ProfileUpdateRequest extends FormRequest
                 'string',
                 'lowercase',
                 'email',
+                'regex:/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/',
+                new ValidGmailDomain,
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],

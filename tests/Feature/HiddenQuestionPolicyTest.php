@@ -61,6 +61,35 @@ class HiddenQuestionPolicyTest extends TestCase
         $this->assertSame(0, Report::count());
     }
 
+    public function test_question_feed_counts_only_visible_answers(): void
+    {
+        $author = User::factory()->create();
+        $question = Question::create([
+            'user_id' => $author->id,
+            'title' => 'A question with a withdrawn answer',
+            'body' => 'Question body with enough detail for a visible answer count test.',
+        ]);
+        Answer::create([
+            'question_id' => $question->id,
+            'user_id' => User::factory()->create()->id,
+            'body' => 'This answer was withdrawn and should not count in the feed.',
+            'is_hidden' => true,
+        ]);
+
+        $this->get(route('questions.index'))
+            ->assertOk()
+            ->assertViewHas('questions', function ($questions) use ($question): bool {
+                $listedQuestion = $questions->getCollection()->firstWhere('id', $question->id);
+
+                return $listedQuestion !== null && $listedQuestion->answers_count === 0;
+            });
+
+        $this->get(route('questions.comments-panel', $question))
+            ->assertOk()
+            ->assertSee('Chưa có câu trả lời nào cho câu hỏi này.')
+            ->assertDontSee('This answer was withdrawn');
+    }
+
     public function test_moderating_a_question_clears_its_accepted_answer_and_reverses_awarded_reputation(): void
     {
         $questionAuthor = User::factory()->create();

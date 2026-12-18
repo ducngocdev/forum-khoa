@@ -6,6 +6,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Session\TokenMismatchException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -27,5 +28,14 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return back()->withInput()->withErrors(['throttle' => $message]);
+        });
+        $exceptions->render(function (TokenMismatchException $e, Request $request) {
+            $message = 'Phiên làm việc đã hết hạn. Vui lòng tải lại trang rồi thử lại.';
+
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['message' => $message], 419);
+            }
+
+            return response()->view('errors.419', [], 419);
         });
     })->create();

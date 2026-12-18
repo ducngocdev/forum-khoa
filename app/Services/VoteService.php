@@ -1,7 +1,7 @@
 <?php
 namespace App\Services;
 
-use App\Models\{Answer, Question, Vote, User};
+use App\Models\{Answer, AuditLog, Question, ReputationLog, Vote, User};
 use App\Notifications\ForumActivityNotification;
 use App\Support\Forum;
 use Illuminate\Database\Eloquent\Model;
@@ -95,11 +95,7 @@ class VoteService
                 $newPts = $suspicious ? 0 : self::points($votable, $value);
             }
 
-            $score = (int) Vote::where('votable_type', $votable::class)
-                ->where('votable_id', $votable->id)
-                ->where('is_suspicious', false)
-                ->sum('value');
-            $votable->update(['score' => $score]);
+            self::syncScore($votable);
 
             $points = $newPts - $oldPts;
             if ($points === 0) {
@@ -114,6 +110,110 @@ class VoteService
         if ($result['action'] !== 'vote_cancelled' && $result['points'] !== 0) {
             self::notifyVote($author, $votable, $value, $result['points']);
         }
+    }
+
+    public static function approveSuspiciousVote(User $moderator, Vote $vote): void
+    {
+        DB::transaction(function () use ($moderator, $vote) {
+            $vote = Vote::query()->lockForUpdate()->findOrFail($vote->id);
+
+            if (! $vote->is_suspicious) {
+                throw new \DomainException('Phiếu này đã được xử lý trước đó.');
+            }
+
+            $votable = $vote->votable;
+            if (! $votable || Forum::isHiddenContent($votable)) {
+                throw new \DomainException('Không thể duyệt phiếu cho nội dung đã bị ẩn hoặc xóa.');
+            }
+
+            $author = $votable->user;
+            if (! $author) {
+                throw new \DomainException('Không tìm thấy tác giả của nội dung.');
+            }
+
+            $vote->update([
+                'is_suspicious' => false,
+                'suspicion_reasons' => null,
+            ]);
+            self::syncScore($votable);
+            ReputationService::give($author, self::points($votable, (int) $vote->value), 'vote_approved', $votable);
+
+            AuditLog::record(
+                $moderator,
+                'moderation.vote_approved',
+                $vote,
+                'Phiếu #' . $vote->id,
+                'Đã duyệt phiếu nghi vấn và tính lại điểm.',
+                [
+                    'voter_id' => $vote->user_id,
+                    'votable_type' => $vote->votable_type,
+                    'votable_id' => $vote->votable_id,
+                    'value' => (int) $vote->value,
+                ]
+            );
+        });
+    }
+
+    public static function removeSuspiciousVote(User $moderator, Vote $vote): void
+    {
+        DB::transaction(function () use ($moderator, $vote) {
+            $vote = Vote::query()->lockForUpdate()->findOrFail($vote->id);
+
+            if (! $vote->is_suspicious) {
+                throw new \DomainException('Phiếu này đã được xử lý trước đó.');
+            }
+
+            $votable = $vote->votable;
+            $metadata = [
+                'voter_id' => $vote->user_id,
+                'votable_type' => $vote->votable_type,
+                'votable_id' => $vote->votable_id,
+                'value' => (int) $vote->value,
+                'suspicion_reasons' => $vote->suspicion_reasons,
+            ];
+            $label = 'Phiếu #' . $vote->id;
+
+            AuditLog::record(
+                $moderator,
+                'moderation.vote_removed',
+                $vote,
+                $label,
+                'Đã loại bỏ phiếu nghi vấn, không tính điểm.',
+                $metadata
+            );
+
+            $vote->delete();
+
+            if ($votable) {
+                self::syncScore($votable);
+            }
+        });
+    }
+
+    public static function revokeReputationForContent(Model $content): int
+    {
+        if (! $content instanceof Question && ! $content instanceof Answer) {
+            return 0;
+        }
+
+        $author = $content->user;
+        if (! $author) {
+            return 0;
+        }
+
+        $votePoints = (int) ReputationLog::query()
+            ->where('user_id', $author->id)
+            ->where('source_type', $content::class)
+            ->where('source_id', $content->getKey())
+            ->whereIn('action', ['vote', 'vote_changed', 'vote_cancelled', 'vote_approved'])
+            ->sum('points');
+
+        $change = -$votePoints;
+        if ($change !== 0) {
+            ReputationService::give($author, $change, 'content_withdrawn', $content);
+        }
+
+        return $change;
     }
 
     private static function notifyVote(User $author, Model $votable, int $value, int $points): void
@@ -144,6 +244,16 @@ class VoteService
     private static function points(Model $m, int $value): int
     {
         return $value > 0 ? 5 : -5;
+    }
+
+    private static function syncScore(Model $votable): void
+    {
+        $score = (int) Vote::where('votable_type', $votable::class)
+            ->where('votable_id', $votable->getKey())
+            ->where('is_suspicious', false)
+            ->sum('value');
+
+        $votable->update(['score' => $score]);
     }
 
     private static function looksLikeRing(User $voter, User $author): bool

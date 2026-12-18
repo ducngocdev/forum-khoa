@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Models\{Question, QuestionMedia, Subject, User};
+use App\Models\{Question, QuestionMedia, Subject, Tag, User};
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -34,6 +36,7 @@ class QuestionComposerTest extends TestCase
 
         $media = $question->media()->firstOrFail();
         $this->assertSame('image/png', $media->mime_type);
+        $this->assertSame('diagram.png', $media->original_name);
         Storage::disk('public')->assertExists($media->path);
         $this->get(route('questions.show', $question))
             ->assertOk()
@@ -94,6 +97,75 @@ class QuestionComposerTest extends TestCase
         $this->assertSame('video/mp4', $media->mime_type);
         $this->assertTrue($media->is_video);
         Storage::disk('public')->assertExists($media->path);
+    }
+
+    public function test_question_upload_count_is_limited_to_six_files(): void
+    {
+        $user = User::factory()->create();
+        $attachments = [];
+        for ($i = 1; $i <= 7; $i++) {
+            $attachments[] = UploadedFile::fake()->create("notes-{$i}.txt", 1, 'text/plain');
+        }
+
+        $this->actingAs($user)
+            ->from(route('questions.create'))
+            ->post(route('questions.store'), [
+                'title' => 'Question with too many files',
+                'body' => 'This question intentionally exceeds the attachment limit.',
+                'attachments' => $attachments,
+            ])
+            ->assertRedirect(route('questions.create'))
+            ->assertSessionHasErrors('attachments');
+
+        $this->assertDatabaseCount('questions', 0);
+    }
+
+    public function test_rolling_back_an_attachment_removal_keeps_its_file(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $question = Question::create([
+            'user_id' => $user->id,
+            'title' => 'Question with a removable attachment',
+            'body' => 'The question has a tag so the update can fail after selecting a file for removal.',
+        ]);
+        $tag = Tag::create(['name' => 'Rollback check', 'slug' => 'rollback-check']);
+        $question->tags()->attach($tag);
+
+        $path = "questions/{$question->id}/diagram.png";
+        Storage::disk('public')->put($path, 'image');
+        $media = $question->media()->create([
+            'path' => $path,
+            'mime_type' => 'image/png',
+            'original_name' => 'diagram.png',
+        ]);
+
+        $this->withoutExceptionHandling();
+        DB::listen(static function (QueryExecuted $query): void {
+            $sql = strtolower(ltrim($query->sql));
+            if (str_starts_with($sql, 'delete') && str_contains($sql, 'question_tag')) {
+                throw new \RuntimeException('Simulated tag synchronization failure.');
+            }
+        });
+
+        try {
+            $this->actingAs($user)->put(route('questions.update', $question), [
+                'title' => 'Updated question title',
+                'body' => 'The updated body remains valid while the transaction is rolled back.',
+                'remove_media_ids' => [$media->id],
+            ]);
+            $this->fail('The simulated database failure should be rethrown.');
+        } catch (\Throwable $exception) {
+            $this->assertStringContainsString('Simulated tag synchronization failure.', $exception->getMessage());
+        }
+
+        Storage::disk('public')->assertExists($path);
+        $this->assertDatabaseHas('question_media', ['id' => $media->id]);
+        $this->assertDatabaseHas('question_tag', [
+            'question_id' => $question->id,
+            'tag_id' => $tag->id,
+        ]);
+        $this->assertSame($question->title, $question->fresh()->title);
     }
 
     public function test_invalid_video_upload_error_renders_on_the_create_page(): void

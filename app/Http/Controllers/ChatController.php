@@ -224,8 +224,12 @@ class ChatController extends Controller
     }
 
     /** Lấy số lượng chưa đọc của cả Tin nhắn và Thông báo để đồng bộ bong bóng */
-    public function unreadCounts(Request $r): JsonResponse
+    public function unreadCounts(Request $r): JsonResponse|RedirectResponse
     {
+        if (! $r->expectsJson()) {
+            return redirect()->route('questions.index');
+        }
+
         return response()->json([
             'unread_messages' => $r->user()->unreadMessagesCount(),
             'unread_notifications' => $r->user()->unreadNotifications()->count(),

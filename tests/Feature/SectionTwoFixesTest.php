@@ -85,21 +85,35 @@ class SectionTwoFixesTest extends TestCase
             ->assertSee('Giảng viên');
     }
 
-    public function test_question_view_count_increments_once_per_session(): void
+    public function test_question_view_count_increments_once_per_account_and_excludes_guests_and_author(): void
     {
         $author = User::factory()->create();
         $viewer = User::factory()->create();
+        $secondViewer = User::factory()->create();
         $question = Question::create([
             'user_id' => $author->id,
             'title' => 'Bài viết kiểm tra chống tăng view ảo khi F5',
             'body' => 'Nội dung bài viết đủ hai mươi ký tự hợp lệ.',
         ]);
 
-        $this->actingAs($viewer)->get(route('questions.show', $question))->assertOk();
-        $this->actingAs($viewer)->get(route('questions.show', $question))->assertOk();
-        $this->actingAs($viewer)->get(route('questions.show', $question))->assertOk();
+        $this->get(route('questions.show', $question))->assertOk();
+        $this->assertSame(0, $question->fresh()->view_count);
 
+        $this->actingAs($author)->get(route('questions.show', $question))->assertOk();
+        $this->assertSame(0, $question->fresh()->view_count);
+
+        $this->actingAs($viewer)->get(route('questions.show', $question))->assertOk();
+        $this->actingAs($viewer)->get(route('questions.show', $question))->assertOk();
+        $this->actingAs($viewer)->get(route('questions.show', $question))->assertOk();
         $this->assertSame(1, $question->fresh()->view_count);
+        $this->assertDatabaseHas('question_views', [
+            'question_id' => $question->id,
+            'user_id' => $viewer->id,
+        ]);
+
+        $this->actingAs($secondViewer)->get(route('questions.show', $question))->assertOk();
+        $this->assertSame(2, $question->fresh()->view_count);
+        $this->assertDatabaseCount('question_views', 2);
     }
 
     public function test_demo_questions_start_without_synthetic_view_counts(): void

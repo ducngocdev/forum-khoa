@@ -3,7 +3,7 @@ namespace App\Http\Controllers;
 
 use App\Models\{Answer, AuditLog, Book, Comment, DirectMessage, Question, Report, User, Vote};
 use App\Notifications\ForumActivityNotification;
-use App\Services\{AcceptedAnswerService, ReputationService};
+use App\Services\{AcceptedAnswerService, ReputationService, VoteService};
 use App\Support\Forum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -44,11 +44,40 @@ class ModerationController extends Controller
         ));
     }
 
+    public function approveSuspiciousVote(Request $r, Vote $vote)
+    {
+        $this->guard($r);
+
+        try {
+            VoteService::approveSuspiciousVote($r->user(), $vote);
+        } catch (\DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('status', 'Đã duyệt phiếu; điểm bài viết và điểm uy tín đã được cập nhật.');
+    }
+
+    public function removeSuspiciousVote(Request $r, Vote $vote)
+    {
+        $this->guard($r);
+
+        try {
+            VoteService::removeSuspiciousVote($r->user(), $vote);
+        } catch (\DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('status', 'Đã loại bỏ phiếu nghi vấn; phiếu không được tính điểm.');
+    }
+
     public function hide(Request $r, Report $report)
     {
         $this->guard($r);
         DB::transaction(function () use ($r, $report) {
             if ($t = $report->reportable) {
+                if ($t instanceof Answer) {
+                    Question::query()->lockForUpdate()->findOrFail($t->question_id);
+                }
                 $lockedTarget = $t::whereKey($t->id)->lockForUpdate()->first();
                 if ($lockedTarget && ! $lockedTarget->is_hidden) {
                     $metadata = [];
@@ -115,6 +144,9 @@ class ModerationController extends Controller
         $this->guard($r);
         $target = Forum::resolve($type, $id);
         $restored = DB::transaction(function () use ($r, $target) {
+            if ($target instanceof Answer) {
+                Question::query()->lockForUpdate()->findOrFail($target->question_id);
+            }
             $lockedTarget = $target::query()->lockForUpdate()->findOrFail($target->getKey());
 
             return $this->restoreTarget($r->user(), $lockedTarget, 'Khôi phục nội dung');
@@ -350,7 +382,7 @@ class ModerationController extends Controller
 
         $hideLog = AuditLog::where('target_type', $target::class)
             ->where('target_id', $target->getKey())
-            ->where('action', 'moderation.hidden')
+            ->whereIn('action', ['moderation.hidden', 'content.withdrawn'])
             ->latest('id')
             ->first();
         $hasLaterRestore = $hideLog && AuditLog::where('target_type', $target::class)
@@ -358,8 +390,12 @@ class ModerationController extends Controller
             ->where('action', 'moderation.restored')
             ->where('id', '>', $hideLog->id)
             ->exists();
-        $refund = $hideLog && ! $hasLaterRestore
+        $activeHide = $hideLog && ! $hasLaterRestore;
+        $refund = $activeHide && $hideLog->action === 'moderation.hidden'
             ? (int) ($hideLog->metadata['reputation_penalty'] ?? 0)
+            : 0;
+        $voteRefund = $activeHide
+            ? -(int) ($hideLog->metadata['vote_reputation_change'] ?? 0)
             : 0;
 
         $target->update(['is_hidden' => false]);
@@ -378,8 +414,23 @@ class ModerationController extends Controller
                 );
             }
         }
+        if ($target instanceof Answer && $acceptedAnswerId) {
+            $question = Question::whereKey($target->question_id)
+                ->where('is_hidden', false)
+                ->first();
+            if ($question) {
+                $acceptedAnswerRestored = AcceptedAnswerService::restoreFromModeration(
+                    $question,
+                    $target,
+                    $hideLog->metadata['accepted_at_before_hide'] ?? null
+                );
+            }
+        }
         if ($refund > 0 && $target->user) {
             ReputationService::give($target->user, $refund, 'content_restored', $target);
+        }
+        if ($voteRefund !== 0 && $target->user) {
+            ReputationService::give($target->user, $voteRefund, 'content_restored', $target);
         }
 
         $label = $target instanceof Question
@@ -396,12 +447,20 @@ class ModerationController extends Controller
                 ? route('questions.show', $target->question_id) . '#answer-' . $target->id
                 : ($target instanceof Book ? route('books.index') : route('notifications.index')));
 
+        $restoreMessage = "{$label} \"{$excerpt}\" đã được khôi phục.";
+        if ($refund > 0) {
+            $restoreMessage .= " {$refund} điểm uy tín bị trừ đã được hoàn lại.";
+        }
+        if ($voteRefund > 0) {
+            $restoreMessage .= " {$voteRefund} điểm uy tín từ phiếu bầu đã được hoàn lại.";
+        } elseif ($voteRefund < 0) {
+            $restoreMessage .= ' Điểm uy tín đã được điều chỉnh theo các phiếu bầu trước đó.';
+        }
+
         $target->user?->notify(new ForumActivityNotification(
             'content_restored',
             "{$label} của bạn đã được khôi phục",
-            $refund > 0
-                ? "{$label} \"{$excerpt}\" đã được khôi phục; {$refund} điểm uy tín bị trừ đã được hoàn lại."
-                : "{$label} \"{$excerpt}\" đã được kiểm duyệt viên mở hiển thị trở lại.",
+            $restoreMessage,
             $url
         ));
 
@@ -413,6 +472,7 @@ class ModerationController extends Controller
             $reason,
             [
                 'reputation_refund' => $refund,
+                'vote_reputation_refund' => $voteRefund,
                 'accepted_answer_restored' => $acceptedAnswerRestored,
             ]
         );

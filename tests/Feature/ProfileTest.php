@@ -32,7 +32,16 @@ class ProfileTest extends TestCase
             ->actingAs($user)
             ->get('/profile');
 
-        $response->assertOk();
+        $response->assertOk()
+            ->assertSee('pattern="[^\s@]+@(?:gmail\.com|(?!(?:[^.\s@]+\.)*(?:gmail|gmaii)\.)[^\s@]+\.[^\s@]{2,})"', false)
+            ->assertSee('Thông tin hồ sơ')
+            ->assertSee('Đổi mật khẩu')
+            ->assertSee('Mật khẩu hiện tại')
+            ->assertSee('Mật khẩu mới')
+            ->assertSee('Nhập lại mật khẩu mới')
+            ->assertSee('Lưu mật khẩu')
+            ->assertSee('Xóa tài khoản')
+            ->assertDontSee('Update Password');
     }
 
     public function test_profile_information_can_be_updated(): void
@@ -43,7 +52,7 @@ class ProfileTest extends TestCase
             ->actingAs($user)
             ->patch('/profile', [
                 'name' => 'Test User',
-                'email' => 'test@example.com',
+                'email' => 'test@gmail.com',
             ]);
 
         $response
@@ -53,8 +62,56 @@ class ProfileTest extends TestCase
         $user->refresh();
 
         $this->assertSame('Test User', $user->name);
-        $this->assertSame('test@example.com', $user->email);
+        $this->assertSame('test@gmail.com', $user->email);
         $this->assertNull($user->email_verified_at);
+    }
+
+    public function test_profile_update_rejects_email_without_a_domain_suffix(): void
+    {
+        $user = User::factory()->create(['email' => 'original@example.com']);
+
+        $this->actingAs($user)
+            ->from('/profile')
+            ->patch('/profile', [
+                'name' => $user->name,
+                'email' => 'ngoc@gmaicom',
+            ])
+            ->assertRedirect('/profile')
+            ->assertSessionHasErrors('email');
+
+        $this->assertSame('original@example.com', $user->fresh()->email);
+    }
+
+    public function test_profile_update_rejects_email_with_one_character_domain_suffix(): void
+    {
+        $user = User::factory()->create(['email' => 'original@example.com']);
+
+        $this->actingAs($user)
+            ->from('/profile')
+            ->patch('/profile', [
+                'name' => $user->name,
+                'email' => 'ngoc@gmail.c',
+            ])
+            ->assertRedirect('/profile')
+            ->assertSessionHasErrors('email');
+
+        $this->assertSame('original@example.com', $user->fresh()->email);
+    }
+
+    public function test_profile_update_rejects_a_misspelled_gmail_domain(): void
+    {
+        $user = User::factory()->create(['email' => 'original@example.com']);
+
+        $this->actingAs($user)
+            ->from('/profile')
+            ->patch('/profile', [
+                'name' => $user->name,
+                'email' => 'ngoc@gmaii.com',
+            ])
+            ->assertRedirect('/profile')
+            ->assertSessionHasErrors('email');
+
+        $this->assertSame('original@example.com', $user->fresh()->email);
     }
 
     public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged(): void

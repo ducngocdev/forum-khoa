@@ -45,8 +45,12 @@ Công nghệ: Laravel 12, MySQL (full-text search), Blade, Tailwind CSS.
 ## Quy tắc dữ liệu
 - Câu trả lời được chấp nhận chỉ được tham chiếu tại `questions.accepted_answer_id`; khóa ngoại ghép bảo đảm câu trả lời thuộc đúng câu hỏi.
 - Điểm uy tín lưu và tính toán theo giá trị có dấu để lịch sử cộng/trừ luôn khớp; giao diện chỉ hiển thị tối thiểu là 0.
+- Bình chọn hợp lệ cộng/trừ 5 điểm cho tác giả; hủy phiếu hoặc đổi chiều ghi điểm bù chính xác. Chọn đáp án được chấp nhận cộng 10 điểm cho người trả lời, bỏ chấp nhận trừ lại 10 điểm; phiếu nghi vấn không ảnh hưởng điểm.
+- Ẩn nội dung vi phạm trừ 20 điểm (tin nhắn riêng không trừ); khôi phục nội dung hoàn lại khoản trừ một lần.
 - Lịch sử uy tín phân biệt bình chọn mới, hủy bình chọn (`vote_cancelled`) và đổi chiều (`vote_changed`).
+- Lượt xem chỉ tính tài khoản đã đăng nhập, mỗi tài khoản một lần cho mỗi bài; lượt xem của tác giả và khách chưa đăng nhập không được tính.
 - Báo cáo lưu người gửi và người kiểm duyệt đã xử lý bằng quan hệ khóa ngoại; khi xóa người kiểm duyệt, báo cáo vẫn được giữ lại.
+- `question_media` lưu đường dẫn, MIME và tên tệp; nội dung ảnh/video nằm trên public disk tại `storage/app/public`, không nằm trong SQL dump. Sao lưu thư mục này cùng database và tạo liên kết `public/storage` bằng `php artisan storage:link`.
 
 ## Cài đặt
 1. Bật MySQL, tạo database `forum_khoa` (utf8mb4_unicode_ci)

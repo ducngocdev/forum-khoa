@@ -108,7 +108,8 @@
 
           @include('questions.partials.attachment-picker', [
             'label' => 'Thêm ảnh, video hoặc tệp mới',
-            'maxFiles' => 10,
+            'maxFiles' => 6,
+            'existingFiles' => $question->media->count(),
           ])
 
           <div class="flex flex-col-reverse items-stretch justify-between gap-3 border-t border-gray-200/80 dark:border-gray-700/80 pt-5 sm:flex-row sm:items-center">

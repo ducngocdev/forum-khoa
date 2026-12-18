@@ -82,7 +82,7 @@
 
           @include('questions.partials.attachment-picker', [
             'label' => 'Ảnh, video hoặc tệp đính kèm',
-            'maxFiles' => 10,
+            'maxFiles' => 6,
           ])
 
           <div class="flex flex-col-reverse items-stretch justify-between gap-3 border-t border-gray-200/80 pt-5 sm:flex-row sm:items-center">

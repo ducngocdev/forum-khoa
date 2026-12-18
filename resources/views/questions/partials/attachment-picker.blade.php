@@ -1,13 +1,14 @@
 @php
   $pickerLabel = $label ?? 'Ảnh, video hoặc tệp đính kèm';
-  $maxFiles = $maxFiles ?? 10;
+  $maxFiles = $maxFiles ?? 6;
+  $existingFiles = $existingFiles ?? 0;
 @endphp
 
 <div>
   <div class="mb-2 flex items-center justify-between gap-3">
     <div>
       <label for="question-attachments" class="question-field-label mb-0">{{ $pickerLabel }}</label>
-      <p class="mt-1 text-xs text-gray-500">Tối đa {{ $maxFiles }} tệp · ảnh 10 MB · tài liệu 20 MB · video 50 MB (hỗ trợ chọn nhiều lần)</p>
+      <p class="mt-1 text-xs text-gray-500">Tối đa {{ $maxFiles }} tệp tổng cộng · đang có {{ $existingFiles }} · ảnh 5 MB · tài liệu 20 MB · video 50 MB</p>
     </div>
     <label for="question-attachments" class="question-media-picker">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" stroke-width="1.7"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path d="m21 15-5-5L5 21" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -34,10 +35,26 @@
     if (!attachmentInput || !preview) return;
 
     const maxFiles = {{ (int) $maxFiles }};
+    const existingFiles = {{ (int) $existingFiles }};
+    const removalInputs = Array.from(document.querySelectorAll('input[name="remove_media_ids[]"]'));
+    const maxNewFiles = () => Math.max(
+      0,
+      maxFiles - existingFiles + removalInputs.filter((input) => input.checked).length
+    );
     let buffer = new DataTransfer();
 
     const syncInputFiles = () => {
       attachmentInput.files = buffer.files;
+    };
+
+    const syncCapacityValidity = (report = false) => {
+      const exceedsLimit = buffer.files.length > maxNewFiles();
+      attachmentInput.setCustomValidity(
+        exceedsLimit ? `Tổng số tệp đính kèm không được vượt quá ${maxFiles} tệp.` : ''
+      );
+      if (report && exceedsLimit) {
+        attachmentInput.reportValidity();
+      }
     };
 
     const renderPreview = () => {
@@ -82,6 +99,7 @@
           });
           buffer = next;
           syncInputFiles();
+          syncCapacityValidity();
           renderPreview();
         });
         item.appendChild(removeBtn);
@@ -95,27 +113,33 @@
       const next = new DataTransfer();
       Array.from(buffer.files).forEach((file) => next.items.add(file));
 
+      let limitReached = false;
       for (const file of incoming) {
         const alreadyAdded = Array.from(next.files).some(
           (f) => f.name === file.name && f.size === file.size && f.lastModified === file.lastModified
         );
         if (!alreadyAdded) {
-          if (next.files.length >= maxFiles) {
-            attachmentInput.setCustomValidity(`Bạn chỉ có thể đính kèm tối đa ${maxFiles} tệp.`);
-            attachmentInput.reportValidity();
+          if (next.files.length >= maxNewFiles()) {
+            limitReached = true;
             break;
           }
           next.items.add(file);
         }
       }
 
-      if (next.files.length <= maxFiles) {
-        attachmentInput.setCustomValidity('');
-      }
-
       buffer = next;
       syncInputFiles();
       renderPreview();
+      syncCapacityValidity();
+      if (limitReached) {
+        attachmentInput.setCustomValidity(`Tổng số tệp đính kèm không được vượt quá ${maxFiles} tệp.`);
+        attachmentInput.reportValidity();
+        attachmentInput.setCustomValidity('');
+      }
+    });
+
+    removalInputs.forEach((input) => {
+      input.addEventListener('change', () => syncCapacityValidity(true));
     });
   })();
 </script>

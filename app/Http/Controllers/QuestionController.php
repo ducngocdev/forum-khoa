@@ -1,8 +1,8 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Question, Subject, Tag};
-use App\Services\AcceptedAnswerService;
+use App\Models\{AuditLog, Question, Subject, Tag};
+use App\Services\{AcceptedAnswerService, VoteService};
 use App\Support\{Forum, QuestionSimilarity};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +20,7 @@ class QuestionController extends Controller
     public function index(Request $r)
     {
         $q = Question::with(['user', 'subject', 'tags', 'media'])->withCount([
-            'answers',
+            'answers' => fn ($answers) => $answers->where('is_hidden', false),
             'comments',
         ])->where('is_hidden', false);
         if ($r->user()) {
@@ -101,7 +101,7 @@ class QuestionController extends Controller
             'post_type' => 'sometimes|in:question,share',
             'title' => 'required|string', 'body' => 'required|string',
             'subject_id' => 'nullable|exists:subjects,id', 'tags' => 'nullable|string|max:200',
-            'attachments' => 'nullable|array|max:10',
+            'attachments' => 'nullable|array|max:6',
             'attachments.*' => 'file|mimes:jpg,jpeg,png,gif,webp,mp4,webm,mov,m4v,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,zip,rar,7z|max:51200',
         ]);
 
@@ -162,7 +162,7 @@ class QuestionController extends Controller
             'body' => 'required|string',
             'subject_id' => 'nullable|exists:subjects,id',
             'tags' => 'nullable|string|max:200',
-            'attachments' => 'nullable|array|max:10',
+            'attachments' => 'nullable|array|max:6',
             'attachments.*' => 'file|mimes:jpg,jpeg,png,gif,webp,mp4,webm,mov,m4v,pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,zip,rar,7z|max:51200',
             'remove_media_ids' => 'nullable|array',
             'remove_media_ids.*' => [
@@ -192,9 +192,9 @@ class QuestionController extends Controller
                     ]);
                 }
 
-                if (($currentMediaCount - $removeCount + count($newAttachments)) > 10) {
+                if ($newAttachments && ($currentMediaCount - $removeCount + count($newAttachments)) > 6) {
                     throw ValidationException::withMessages([
-                        'attachments' => 'Tổng số tệp đính kèm không được vượt quá 10 tệp.',
+                        'attachments' => 'Tổng số tệp đính kèm không được vượt quá 6 tệp.',
                     ]);
                 }
 
@@ -208,10 +208,8 @@ class QuestionController extends Controller
                 // Xoá các tệp đính kèm được chọn
                 if ($removeMediaIds) {
                     $mediaToRemove = $lockedQuestion->media()->whereIn('id', $removeMediaIds)->get();
-                    foreach ($mediaToRemove as $media) {
-                        $removedPaths[] = $media->path;
-                        $media->delete();
-                    }
+                    $removedPaths = array_merge($removedPaths, $mediaToRemove->pluck('path')->all());
+                    $lockedQuestion->media()->whereIn('id', $removeMediaIds)->delete();
                 }
 
                 // Cập nhật thẻ
@@ -233,10 +231,20 @@ class QuestionController extends Controller
     public function show(Question $question)
     {
         abort_if($question->is_hidden, 404);
-        $viewKey = 'viewed_question_' . $question->id;
-        if (! session()->has($viewKey)) {
-            $question->increment('view_count');
-            session()->put($viewKey, true);
+        $viewer = auth()->user();
+        if ($viewer && $viewer->id !== $question->user_id) {
+            DB::transaction(function () use ($question, $viewer) {
+                $inserted = DB::table('question_views')->insertOrIgnore([
+                    'question_id' => $question->id,
+                    'user_id' => $viewer->id,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+                if ($inserted === 1) {
+                    $question->increment('view_count');
+                }
+            });
         }
         $question->load(['user', 'subject', 'tags', 'media']);
         if (auth()->check()) {
@@ -302,13 +310,28 @@ class QuestionController extends Controller
     public function destroy(Request $r, Question $question)
     {
         abort_unless($question->user_id === $r->user()->id || $r->user()->isModerator(), 403);
-        DB::transaction(function () use ($question) {
-            if ($question->acceptedAnswer) {
-                AcceptedAnswerService::clearForAnswer($question->acceptedAnswer, false);
+        DB::transaction(function () use ($question, $r) {
+            $lockedQuestion = Question::query()->lockForUpdate()->findOrFail($question->id);
+            abort_if($lockedQuestion->is_hidden, 404);
+
+            $metadata = [];
+            if ($lockedQuestion->acceptedAnswer) {
+                $metadata['accepted_answer_id_before_hide'] = $lockedQuestion->accepted_answer_id;
+                $metadata['accepted_at_before_hide'] = $lockedQuestion->accepted_at?->toIso8601String();
+                AcceptedAnswerService::clearForAnswer($lockedQuestion->acceptedAnswer, false);
             }
-            $question->update(['is_hidden' => true]);
+            $metadata['vote_reputation_change'] = VoteService::revokeReputationForContent($lockedQuestion);
+            $lockedQuestion->update(['is_hidden' => true]);
+            AuditLog::record(
+                $r->user(),
+                'content.withdrawn',
+                $lockedQuestion,
+                'Bài viết: ' . Str::limit($lockedQuestion->title, 45),
+                'Tác giả thu hồi bài viết.',
+                $metadata
+            );
         });
-        return redirect()->route('questions.index')->with('status', 'Đã thu hồi bài viết.');
+        return redirect()->route('questions.index')->with('status', 'Đã thu hồi bài viết; điểm uy tín từ các bình chọn trên bài đã được điều chỉnh.');
     }
 
     private function syncTags(Question $question, ?string $rawTags): void
@@ -388,9 +411,9 @@ class QuestionController extends Controller
     {
         foreach ($files as $file) {
             $mime = (string) $file->getMimeType();
-            if (str_starts_with($mime, 'image/') && $file->getSize() > 10 * 1024 * 1024) {
+            if (str_starts_with($mime, 'image/') && $file->getSize() > 5 * 1024 * 1024) {
                 throw ValidationException::withMessages([
-                    'attachments' => 'Mỗi ảnh được chọn không vượt quá 10 MB.',
+                    'attachments' => 'Mỗi ảnh được chọn không vượt quá 5 MB.',
                 ]);
             }
 

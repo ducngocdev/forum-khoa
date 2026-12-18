@@ -42,6 +42,8 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
     Route::get('/moderation', [ModerationController::class, 'index'])->name('moderation');
     Route::post('/moderation/{report}/hide', [ModerationController::class, 'hide'])->name('moderation.hide');
     Route::post('/moderation/{report}/dismiss', [ModerationController::class, 'dismiss'])->name('moderation.dismiss');
+    Route::post('/moderation/votes/{vote}/approve', [ModerationController::class, 'approveSuspiciousVote'])->name('moderation.votes.approve');
+    Route::delete('/moderation/votes/{vote}', [ModerationController::class, 'removeSuspiciousVote'])->name('moderation.votes.destroy');
     Route::post('/moderation/restore/{type}/{id}', [ModerationController::class, 'restore'])->name('moderation.restore');
     Route::delete('/moderation/questions/{question}', [ModerationController::class, 'destroyHiddenQuestion'])->name('moderation.questions.destroy');
     Route::delete('/moderation/hidden/{type}/{id}', [ModerationController::class, 'destroyHidden'])->name('moderation.hidden.destroy');
