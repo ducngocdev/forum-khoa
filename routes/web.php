@@ -14,6 +14,7 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
     Route::get('/admin/users', [AccountManagementController::class, 'index'])->name('admin.users.index');
     Route::get('/admin/subjects', [SubjectManagementController::class, 'index'])->name('admin.subjects.index');
     Route::post('/admin/subjects', [SubjectManagementController::class, 'store'])->name('admin.subjects.store');
+    Route::delete('/admin/subjects/{subject}', [SubjectManagementController::class, 'destroy'])->name('admin.subjects.destroy');
     Route::patch('/admin/users/{user}/role', [AccountManagementController::class, 'updateRole'])->name('admin.users.role');
     Route::patch('/admin/users/{user}/lock', [AccountManagementController::class, 'lock'])->name('admin.users.lock');
     Route::patch('/admin/users/{user}/unlock', [AccountManagementController::class, 'unlock'])->name('admin.users.unlock');

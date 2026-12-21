@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Subject;
 use App\Models\User;
+use App\Models\Question;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -53,5 +54,40 @@ class SubjectManagementTest extends TestCase
         ])->assertSessionHasErrors('code');
 
         $this->assertSame(1, Subject::count());
+    }
+
+    public function test_only_administrators_can_delete_subjects(): void
+    {
+        $subject = Subject::create(['code' => 'CS101', 'name' => 'Lập trình căn bản']);
+        $student = User::factory()->create(['role' => 'student']);
+
+        $this->actingAs($student)
+            ->delete(route('admin.subjects.destroy', $subject))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('subjects', ['id' => $subject->getKey()]);
+    }
+
+    public function test_administrator_can_delete_subject_and_unlinks_existing_questions(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $author = User::factory()->create();
+        $subject = Subject::create(['code' => 'CS102', 'name' => 'Cơ sở dữ liệu']);
+        $question = Question::create([
+            'user_id' => $author->getKey(),
+            'subject_id' => $subject->getKey(),
+            'post_type' => 'question',
+            'title' => 'Câu hỏi có môn học',
+            'body' => 'Nội dung câu hỏi',
+            'is_anonymous' => false,
+        ]);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.subjects.destroy', $subject))
+            ->assertRedirect(route('admin.subjects.index'))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseMissing('subjects', ['id' => $subject->getKey()]);
+        $this->assertNull($question->refresh()->getAttribute('subject_id'));
     }
 }

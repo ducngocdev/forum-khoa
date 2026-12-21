@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Subject;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 
 class SubjectManagementController extends Controller
 {
@@ -33,5 +34,23 @@ class SubjectManagementController extends Controller
         Subject::create($data);
 
         return redirect()->route('admin.subjects.index')->with('status', 'Đã thêm môn học.');
+    }
+
+    public function destroy(Request $request, Subject $subject)
+    {
+        abort_unless($request->user()->isAdmin(), 403);
+
+        $code = (string) $subject->getAttribute('code');
+        $name = (string) $subject->getAttribute('name');
+
+        DB::transaction(function () use ($subject) {
+            $subject->questions()->update(['subject_id' => null]);
+            $subject->delete();
+        });
+
+        return redirect()->route('admin.subjects.index')->with(
+            'status',
+            "Đã xóa môn học {$code} · {$name}."
+        );
     }
 }

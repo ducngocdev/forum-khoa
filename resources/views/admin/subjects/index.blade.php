@@ -51,6 +51,7 @@
                         <tr>
                             <th scope="col" class="px-5 py-3">Mã môn</th>
                             <th scope="col" class="px-5 py-3">Tên môn học</th>
+                            <th scope="col" class="px-5 py-3 text-right">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
@@ -58,10 +59,20 @@
                             <tr>
                                 <td class="whitespace-nowrap px-5 py-3 font-mono text-gray-700">{{ $subject->code }}</td>
                                 <td class="px-5 py-3 text-gray-900">{{ $subject->name }}</td>
+                                <td class="px-5 py-3 text-right">
+                                    <form method="POST" action="{{ route('admin.subjects.destroy', $subject) }}"
+                                          onsubmit="return confirm('Xóa môn học này? Các bài viết đang dùng môn học sẽ chuyển sang trạng thái chưa chọn môn.')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button class="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50">
+                                            Xóa
+                                        </button>
+                                    </form>
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="2" class="px-5 py-8 text-center text-gray-500">Chưa có môn học nào.</td>
+                                <td colspan="3" class="px-5 py-8 text-center text-gray-500">Chưa có môn học nào.</td>
                             </tr>
                         @endforelse
                     </tbody>
