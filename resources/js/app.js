@@ -1,5 +1,6 @@
 import './bootstrap';
 import './animations';
+import './question-search-suggestions';
 import { initInlineComments } from './inline-comments';
 import hljs from 'highlight.js/lib/common';
 import 'highlight.js/styles/atom-one-dark.css';

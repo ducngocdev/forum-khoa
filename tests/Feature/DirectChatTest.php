@@ -164,6 +164,9 @@ class DirectChatTest extends TestCase
             ->assertOk()
             ->assertJsonPath('success', true);
 
+        $this->assertTrue($sender->notifications()->where('data->type', 'reported')->exists());
+        $this->assertTrue($moderator->notifications()->where('data->type', 'moderation_report')->exists());
+
         $this->postJson(route('chat.messages.report', $message), ['reason' => 'Báo cáo lặp lại'])
             ->assertConflict();
 
@@ -178,10 +181,13 @@ class DirectChatTest extends TestCase
             ->assertSee('Ẩn tin nhắn');
 
         $this->actingAs($moderator)
-            ->post(route('moderation.hide', $report))
+            ->post(route('moderation.hide', $report), [
+                'moderation_reason' => 'Tin nhắn vi phạm quy định.',
+            ])
             ->assertRedirect();
 
         $this->assertTrue((bool) $message->fresh()->is_hidden);
+        $this->assertTrue($sender->notifications()->where('data->type', 'content_removed')->exists());
         $this->assertSame(0, (int) $sender->fresh()->reputation);
         $this->assertSame(0, $recipient->fresh()->unreadMessagesCount());
         $this->actingAs($recipient)

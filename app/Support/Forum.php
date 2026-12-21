@@ -24,6 +24,43 @@ class Forum
         return self::TYPES[$type]::findOrFail($id);
     }
 
+    public static function typeFor(Model $content): string
+    {
+        foreach (self::TYPES as $type => $modelClass) {
+            if ($content instanceof $modelClass) {
+                return $type;
+            }
+        }
+
+        abort(404);
+    }
+
+    public static function contentUrl(Question|Answer|Comment|DirectMessage|Book $content): string
+    {
+        if ($content instanceof Question) {
+            return route('questions.show', $content);
+        }
+
+        if ($content instanceof Answer) {
+            return route('questions.show', $content->question_id) . '#answer-' . $content->id;
+        }
+
+        if ($content instanceof Comment) {
+            $parent = $content->commentable;
+            $questionId = $parent instanceof Question ? $parent->id : ($parent instanceof Answer ? $parent->question_id : null);
+
+            return $questionId
+                ? route('questions.show', $questionId) . '#comment-' . $content->id
+                : route('notifications.index');
+        }
+
+        if ($content instanceof DirectMessage) {
+            return route('chat.conversations');
+        }
+
+        return route('books.index') . '#book-' . $content->id;
+    }
+
     public static function isHiddenContent(Model $content): bool
     {
         if ($content->getAttribute('is_hidden')) {

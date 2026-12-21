@@ -1,9 +1,10 @@
 <?php
-use App\Http\Controllers\{AccountManagementController, AnswerController, BookmarkController, BookController, ChatController, CommentController, FriendshipController, HomeController, ModerationController, NotificationController, ProfileController, QuestionController, ReportController, StatsController, UserController, VoteController};
+use App\Http\Controllers\{AccountManagementController, AnswerController, BookmarkController, BookController, ChatController, CommentController, FriendshipController, HomeController, ModerationController, NotificationController, ProfileController, QuestionController, ReportController, StatsController, SubjectManagementController, UserController, VoteController, WithdrawnContentController};
 use Illuminate\Support\Facades\{Route, Storage};
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/questions', [QuestionController::class, 'index'])->name('questions.index');
+Route::get('/questions/search-suggestions', [QuestionController::class, 'searchSuggestions'])->name('questions.search-suggestions');
 Route::get('/stats', [StatsController::class, 'index'])->name('stats');
 Route::get('/books', [BookController::class, 'index'])->name('books.index');
 Route::get('/users/{user}', [UserController::class, 'show'])->name('users.show');
@@ -11,6 +12,8 @@ Route::get('/users/{user}', [UserController::class, 'show'])->name('users.show')
 Route::middleware(['auth', 'not_banned'])->group(function () {
     Route::get('/dashboard', fn () => redirect()->route('questions.index'))->name('dashboard');
     Route::get('/admin/users', [AccountManagementController::class, 'index'])->name('admin.users.index');
+    Route::get('/admin/subjects', [SubjectManagementController::class, 'index'])->name('admin.subjects.index');
+    Route::post('/admin/subjects', [SubjectManagementController::class, 'store'])->name('admin.subjects.store');
     Route::patch('/admin/users/{user}/role', [AccountManagementController::class, 'updateRole'])->name('admin.users.role');
     Route::patch('/admin/users/{user}/lock', [AccountManagementController::class, 'lock'])->name('admin.users.lock');
     Route::patch('/admin/users/{user}/unlock', [AccountManagementController::class, 'unlock'])->name('admin.users.unlock');
@@ -40,6 +43,7 @@ Route::middleware(['auth', 'not_banned'])->group(function () {
     Route::post('/books/{book}/withdraw', [BookController::class, 'withdraw'])->name('books.withdraw');
     Route::delete('/books/{book}', [BookController::class, 'destroy'])->name('books.destroy');
     Route::get('/moderation', [ModerationController::class, 'index'])->name('moderation');
+    Route::get('/withdrawn/{type}/{id}', [WithdrawnContentController::class, 'show'])->whereNumber('id')->name('withdrawn.show');
     Route::post('/moderation/{report}/hide', [ModerationController::class, 'hide'])->name('moderation.hide');
     Route::post('/moderation/{report}/dismiss', [ModerationController::class, 'dismiss'])->name('moderation.dismiss');
     Route::post('/moderation/votes/{vote}/approve', [ModerationController::class, 'approveSuspiciousVote'])->name('moderation.votes.approve');

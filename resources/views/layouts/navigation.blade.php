@@ -43,6 +43,9 @@
                             </x-nav-link>
                         @endif
                         @if(auth()->user()->isAdmin())
+                            <x-nav-link :href="route('admin.subjects.index')" :active="request()->routeIs('admin.subjects.*')">
+                                Môn học
+                            </x-nav-link>
                             <x-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
                                 Tài khoản
                             </x-nav-link>
@@ -184,6 +187,9 @@
                     </x-responsive-nav-link>
                 @endif
                 @if(auth()->user()->isAdmin())
+                    <x-responsive-nav-link :href="route('admin.subjects.index')" :active="request()->routeIs('admin.subjects.*')">
+                        Quản lý môn học
+                    </x-responsive-nav-link>
                     <x-responsive-nav-link :href="route('admin.users.index')" :active="request()->routeIs('admin.users.*')">
                         Quản lý tài khoản
                     </x-responsive-nav-link>

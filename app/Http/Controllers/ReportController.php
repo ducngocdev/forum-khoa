@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\{Answer, Comment, DirectMessage, Question, Report, User};
+use App\Models\{Answer, Book, Comment, DirectMessage, Question, Report, User};
 use App\Notifications\ForumActivityNotification;
 use App\Support\Forum;
 use Illuminate\Database\Eloquent\Model;
@@ -14,7 +14,7 @@ class ReportController extends Controller
 {
     public function store(Request $r)
     {
-        $d = $r->validate(['type' => 'required|in:question,answer,comment', 'id' => 'required|integer', 'reason' => 'required|string|min:5|max:255']);
+        $d = $r->validate(['type' => 'required|in:question,answer,comment,book', 'id' => 'required|integer', 'reason' => 'required|string|min:5|max:255']);
         $target = Forum::resolve($d['type'], $d['id']);
         abort_if(Forum::isHiddenContent($target), 404);
 
@@ -29,7 +29,7 @@ class ReportController extends Controller
 
         $label = $this->labelFor($target);
         $excerpt = $this->excerptFor($target);
-        $url = $this->resolveTargetUrl($target);
+        $url = Forum::contentUrl($target);
 
         if ($target->user) {
             $target->user->notify(new ForumActivityNotification(
@@ -58,6 +58,13 @@ class ReportController extends Controller
         if (! $report) {
             return response()->json(['message' => 'Bạn đã báo cáo tin nhắn này và báo cáo đang chờ xử lý.'], 409);
         }
+
+        $message->sender->notify(new ForumActivityNotification(
+            'reported',
+            'Tin nhắn riêng của bạn vừa bị báo cáo',
+            'Tin nhắn riêng bị báo cáo với lý do: ' . $d['reason'],
+            Forum::contentUrl($message)
+        ));
 
         $this->notifyModerators(
             $r->user(),
@@ -112,35 +119,15 @@ class ReportController extends Controller
             $target instanceof Answer => 'Câu trả lời',
             $target instanceof Comment => 'Bình luận',
             $target instanceof DirectMessage => 'Tin nhắn riêng',
+            $target instanceof Book => 'Bài đăng sách',
             default => 'Nội dung',
         };
     }
 
     private function excerptFor(Model $target): string
     {
-        return Str::limit(strip_tags((string) ($target instanceof Question ? $target->title : $target->body)), 45);
-    }
+        $text = $target instanceof Question || $target instanceof Book ? $target->title : $target->body;
 
-    private function resolveTargetUrl(Question|Answer|Comment|DirectMessage $target): string
-    {
-        if ($target instanceof Question) {
-            return route('questions.show', $target);
-        }
-
-        if ($target instanceof Answer) {
-            return route('questions.show', $target->question_id) . '#answer-' . $target->id;
-        }
-
-        if ($target instanceof DirectMessage) {
-            return route('users.show', $target->sender_id);
-        }
-
-        $questionId = $target->commentable_type === Question::class
-            ? $target->commentable_id
-            : $target->commentable?->question_id;
-
-        return $questionId
-            ? route('questions.show', $questionId) . '#comment-' . $target->id
-            : route('notifications.index');
+        return Str::limit(strip_tags((string) $text), 45);
     }
 }

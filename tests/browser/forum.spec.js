@@ -1,5 +1,29 @@
 import { expect, test } from '@playwright/test';
 
+async function mockSuggestionPages(page) {
+    await page.route('**/questions/search-suggestions**', async (route) => {
+        const requestUrl = new URL(route.request().url());
+        const currentPage = Number(requestUrl.searchParams.get('page') || 1);
+        const itemsPerPage = 4;
+
+        await route.fulfill({
+            contentType: 'application/json',
+            body: JSON.stringify({
+                items: Array.from({ length: itemsPerPage }, (_, index) => {
+                    const number = (currentPage - 1) * itemsPerPage + index + 1;
+                    return {
+                        title: `Question with L ${number}`,
+                        excerpt: `Excerpt ${number}`,
+                        url: `/questions/${number}`,
+                    };
+                }),
+                current_page: currentPage,
+                last_page: 3,
+            }),
+        });
+    });
+}
+
 test('visitor can open the question feed and statistics page', async ({ page }) => {
     await page.goto('/questions', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('body')).toContainText('Hỏi đáp');
@@ -24,6 +48,40 @@ test('desktop search submits the query and returns matching questions', async ({
 
     await expect(page).toHaveURL(/q=/);
     await expect(page.locator('[data-card-id] .question-feed-card__content h3').first()).toContainText(title);
+});
+
+test('question search suggestions show four framed posts and paginate', async ({ page }) => {
+    await page.setViewportSize({ width: 1365, height: 850 });
+    await mockSuggestionPages(page);
+
+    await page.goto('/questions', { waitUntil: 'domcontentloaded' });
+    const search = page.locator('#question-search');
+    const results = page.locator('#question-search-results');
+    await search.fill('L');
+
+    await expect(results.locator('[data-search-suggestion]:visible')).toHaveCount(4);
+    await expect(results.locator('[data-search-suggestion]').first()).toContainText('Gợi ý 1');
+    await expect(results.getByRole('button', { name: 'Trang 3' })).toBeVisible();
+    await results.getByRole('button', { name: 'Trang 2' }).click();
+    await expect(results.locator('[data-search-suggestion]:visible')).toHaveCount(4);
+    await expect(results.locator('[data-search-suggestion]').first()).toContainText('Question with L 5');
+});
+
+test('home search suggestions show four framed posts and paginate', async ({ page }) => {
+    await page.setViewportSize({ width: 1365, height: 850 });
+    await mockSuggestionPages(page);
+
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const search = page.locator('#home-question-search');
+    const results = page.locator('#home-question-search-results');
+    await search.fill('L');
+
+    await expect(results.locator('[data-search-suggestion]:visible')).toHaveCount(4);
+    await expect(results.locator('[data-search-suggestion]').first()).toContainText('Gợi ý 1');
+    await expect(results.getByRole('button', { name: 'Trang 3' })).toBeVisible();
+    await results.getByRole('button', { name: 'Trang 2' }).click();
+    await expect(results.locator('[data-search-suggestion]:visible')).toHaveCount(4);
+    await expect(results.locator('[data-search-suggestion]').first()).toContainText('Question with L 5');
 });
 
 test('back-to-top cancels a pending scroll restoration', async ({ page }) => {

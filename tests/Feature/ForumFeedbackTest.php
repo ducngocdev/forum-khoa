@@ -288,8 +288,12 @@ class ForumFeedbackTest extends TestCase
 
         // Hiding twice must only deduct -20 once
         $report = \App\Models\Report::firstOrFail();
-        $this->actingAs($moderator)->post(route('moderation.hide', $report))->assertRedirect();
-        $this->actingAs($moderator)->post(route('moderation.hide', $report))->assertRedirect();
+        $this->actingAs($moderator)->post(route('moderation.hide', $report), [
+            'moderation_reason' => 'Nội dung vi phạm quy định diễn đàn.',
+        ])->assertRedirect();
+        $this->actingAs($moderator)->post(route('moderation.hide', $report), [
+            'moderation_reason' => 'Nội dung vi phạm quy định diễn đàn.',
+        ])->assertRedirect();
 
         $this->assertSame(20, $author->fresh()->reputation);
         $this->assertTrue($question->fresh()->is_hidden);

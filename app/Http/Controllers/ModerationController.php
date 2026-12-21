@@ -7,6 +7,7 @@ use App\Services\{AcceptedAnswerService, ReputationService, VoteService};
 use App\Support\Forum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\{DB, File};
 use Illuminate\Support\Str;
 
@@ -17,29 +18,80 @@ class ModerationController extends Controller
     public function index(Request $r)
     {
         $this->guard($r);
-        $reports = Report::with(['reporter', 'reportable.user'])->where('status', 'pending')->latest()->paginate(20);
-        $suspicious = Vote::with(['user', 'votable.user'])->where('is_suspicious', true)->latest()->limit(20)->get();
+        $reports = Report::with(['reporter', 'reportable.user'])
+            ->where('status', 'pending')
+            ->latest()
+            ->paginate(4)
+            ->withQueryString();
+        $suspicious = Vote::with(['user', 'votable.user'])
+            ->where('is_suspicious', true)
+            ->latest()
+            ->paginate(4, ['*'], 'suspicious_page')
+            ->withQueryString();
 
-        $hiddenQuestions = Question::with('user')->where('is_hidden', true)->latest('updated_at')->limit(15)->get();
-        $hiddenAnswers = Answer::with(['user', 'question'])->where('is_hidden', true)->latest('updated_at')->limit(15)->get();
-        $hiddenComments = Comment::with('user')->where('is_hidden', true)->latest('updated_at')->limit(15)->get();
-        $hiddenMessages = DirectMessage::with('user')->where('is_hidden', true)->latest('updated_at')->limit(15)->get();
-        $hiddenBooks = Book::with('user')->where('is_hidden', true)->latest('updated_at')->limit(15)->get();
+        $hiddenTypes = [
+            'question' => ['model' => Question::class, 'label' => 'Bài viết', 'text' => 'title'],
+            'answer' => ['model' => Answer::class, 'label' => 'Câu trả lời', 'text' => 'body'],
+            'comment' => ['model' => Comment::class, 'label' => 'Bình luận', 'text' => 'body'],
+            'message' => ['model' => DirectMessage::class, 'label' => 'Tin nhắn riêng', 'text' => 'body'],
+            'book' => ['model' => Book::class, 'label' => 'Bài đăng sách', 'text' => 'title'],
+        ];
+        $hiddenQuery = Question::query()
+            ->where('is_hidden', true)
+            ->selectRaw("'question' as type, id, updated_at")
+            ->unionAll(Answer::query()->where('is_hidden', true)->selectRaw("'answer' as type, id, updated_at"))
+            ->unionAll(Comment::query()->where('is_hidden', true)->selectRaw("'comment' as type, id, updated_at"))
+            ->unionAll(DirectMessage::query()->where('is_hidden', true)->selectRaw("'message' as type, id, updated_at"))
+            ->unionAll(Book::query()->where('is_hidden', true)->selectRaw("'book' as type, id, updated_at"));
+        /** @var LengthAwarePaginator<int, \stdClass> $hiddenRowsPaginator */
+        $hiddenRowsPaginator = DB::query()
+            ->fromSub($hiddenQuery, 'hidden_items')
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->paginate(4, ['*'], 'hidden_page')
+            ->withQueryString();
+
+        $hiddenModels = [];
+        foreach ($hiddenRowsPaginator->getCollection()->groupBy('type') as $type => $rows) {
+            $model = $hiddenTypes[$type]['model'];
+            $hiddenModels[$type] = $model::with('user')
+                ->where('is_hidden', true)
+                ->whereKey($rows->pluck('id'))
+                ->get()
+                ->keyBy('id');
+        }
+        $hiddenEntries = [];
+        foreach ($hiddenRowsPaginator->getCollection() as $row) {
+            $item = $hiddenModels[$row->type]->get($row->id);
+            if ($item) {
+                $withdrawalLog = $this->currentWithdrawalLog($item);
+                $hiddenEntries[] = [
+                    'type' => $row->type,
+                    'label' => $hiddenTypes[$row->type]['label'],
+                    'item' => $item,
+                    'text' => $item->{$hiddenTypes[$row->type]['text']},
+                    'reason' => $withdrawalLog?->reason,
+                ];
+            }
+        }
+        $hiddenItems = new LengthAwarePaginator(
+            $hiddenEntries,
+            $hiddenRowsPaginator->total(),
+            $hiddenRowsPaginator->perPage(),
+            $hiddenRowsPaginator->currentPage(),
+            ['path' => $r->url(), 'query' => $r->query(), 'pageName' => 'hidden_page']
+        );
 
         $auditLogs = AuditLog::with('actor')
             ->where('action', 'like', 'moderation.%')
             ->latest()
-            ->limit(20)
-            ->get();
+            ->paginate(4, ['*'], 'audit_page')
+            ->withQueryString();
 
         return view('moderation.index', compact(
             'reports',
             'suspicious',
-            'hiddenQuestions',
-            'hiddenAnswers',
-            'hiddenComments',
-            'hiddenMessages',
-            'hiddenBooks',
+            'hiddenItems',
             'auditLogs'
         ));
     }
@@ -73,7 +125,11 @@ class ModerationController extends Controller
     public function hide(Request $r, Report $report)
     {
         $this->guard($r);
-        DB::transaction(function () use ($r, $report) {
+        $reason = $r->validate([
+            'moderation_reason' => 'required|string|min:5|max:255',
+        ])['moderation_reason'];
+
+        DB::transaction(function () use ($r, $report, $reason) {
             if ($t = $report->reportable) {
                 if ($t instanceof Answer) {
                     Question::query()->lockForUpdate()->findOrFail($t->question_id);
@@ -94,18 +150,26 @@ class ModerationController extends Controller
                         ReputationService::give($lockedTarget->user, -$penalty, 'content_removed', $lockedTarget);
                     }
 
-                    $label = $lockedTarget instanceof Question
-                        ? 'Bài viết'
-                        : ($lockedTarget instanceof Answer
-                            ? 'Câu trả lời'
-                            : ($lockedTarget instanceof DirectMessage ? 'Tin nhắn riêng' : 'Bình luận'));
-                    $excerpt = Str::limit(strip_tags((string) ($lockedTarget instanceof Question ? $lockedTarget->title : $lockedTarget->body)), 45);
+                    $label = match (true) {
+                        $lockedTarget instanceof Question => 'Bài viết',
+                        $lockedTarget instanceof Answer => 'Câu trả lời',
+                        $lockedTarget instanceof DirectMessage => 'Tin nhắn riêng',
+                        $lockedTarget instanceof Book => 'Bài đăng sách',
+                        default => 'Bình luận',
+                    };
+                    $text = $lockedTarget instanceof Question || $lockedTarget instanceof Book
+                        ? $lockedTarget->title
+                        : $lockedTarget->body;
+                    $excerpt = Str::limit(strip_tags((string) $text), 45);
                     $pointsMessage = $lockedTarget instanceof DirectMessage ? '' : ' và trừ 20 điểm uy tín';
                     $lockedTarget->user?->notify(new ForumActivityNotification(
                         'content_removed',
-                        "{$label} của bạn bị ẩn do vi phạm",
-                        "{$label} \"{$excerpt}\" đã bị kiểm duyệt viên ẩn{$pointsMessage}.",
-                        route('notifications.index')
+                        "{$label} của bạn đã bị ẩn",
+                        "{$label} \"{$excerpt}\" đã bị quản trị viên ẩn{$pointsMessage}. Lý do: {$reason}",
+                        route('withdrawn.show', [
+                            'type' => Forum::typeFor($lockedTarget),
+                            'id' => $lockedTarget->getKey(),
+                        ])
                     ));
 
                     AuditLog::record(
@@ -113,8 +177,11 @@ class ModerationController extends Controller
                         'moderation.hidden',
                         $lockedTarget,
                         "{$label}: {$excerpt}",
-                        $report->reason,
-                        array_merge($metadata, ['reputation_penalty' => $penalty])
+                        $reason,
+                        array_merge($metadata, [
+                            'reputation_penalty' => $penalty,
+                            'reason_source' => 'moderator',
+                        ])
                     );
                 }
             }
@@ -130,9 +197,15 @@ class ModerationController extends Controller
         $report->update(['status' => 'rejected', 'handled_by' => $r->user()->id]);
 
         $target = $report->reportable;
-        $label = $target instanceof Question
-            ? 'Bài viết: ' . Str::limit($target->title, 45)
-            : ($target ? Str::limit($target->body, 45) : 'Nội dung đã xóa');
+        $label = $target
+            ? match (true) {
+                $target instanceof Question => 'Bài viết: ' . Str::limit($target->title, 45),
+                $target instanceof Book => 'Bài đăng sách: ' . Str::limit($target->title, 45),
+                $target instanceof Answer => 'Câu trả lời: ' . Str::limit($target->body, 45),
+                $target instanceof DirectMessage => 'Tin nhắn riêng: ' . Str::limit($target->body, 45),
+                default => 'Bình luận: ' . Str::limit($target->body, 45),
+            }
+            : 'Nội dung đã xóa';
 
         AuditLog::record($r->user(), 'moderation.dismissed', $target, $label, $report->reason);
 
@@ -480,7 +553,7 @@ class ModerationController extends Controller
         return true;
     }
 
-    private function currentModerationHide(\Illuminate\Database\Eloquent\Model $target): ?AuditLog
+    private function currentWithdrawalLog(Model $target): ?AuditLog
     {
         if (! $target->getAttribute('is_hidden')) {
             return null;
@@ -488,7 +561,7 @@ class ModerationController extends Controller
 
         $hideLog = AuditLog::where('target_type', $target::class)
             ->where('target_id', $target->getKey())
-            ->where('action', 'moderation.hidden')
+            ->whereIn('action', ['moderation.hidden', 'content.withdrawn'])
             ->latest('id')
             ->first();
 

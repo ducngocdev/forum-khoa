@@ -247,21 +247,42 @@
         </div>
       </article>
 
-      {{-- ==================== CỘT PHẢI (4/10) : CÂU TRẢ LỜI ==================== --}}
-      <aside class="qd-answers-pane" aria-labelledby="answers-heading">
+      {{-- ==================== CỘT PHẢI (4/10) : CÂU TRẢ LỜI & BÀI LIÊN QUAN ==================== --}}
+      <aside class="qd-answers-pane" aria-labelledby="answers-heading" @if(!$isShare) x-data="{ tab: 'answers' }" @endif>
         @if(!$isShare)
           <div class="qd-answers-header">
             <div class="qd-answers-header__left">
-              <span class="qd-answers-count">{{ $answerCount }}</span>
+              <span class="qd-answers-count" x-text="tab === 'answers' ? '{{ $answerCount }}' : '{{ ($relatedQuestions ?? collect())->count() }}'">{{ $answerCount }}</span>
               <div>
-                <h2 id="answers-heading">Câu trả lời</h2>
-                <p data-answers-subtitle>{{ $isResolved ? 'Đã có câu trả lời được chấp nhận' : 'Cùng trao đổi và chia sẻ lời giải' }}</p>
+                <h2 id="answers-heading" x-text="tab === 'answers' ? 'Câu trả lời' : 'Bài viết liên quan'">Câu trả lời</h2>
+                <p data-answers-subtitle x-text="tab === 'answers' ? '{{ $isResolved ? 'Đã có câu trả lời được chấp nhận' : 'Cùng trao đổi và chia sẻ lời giải' }}' : 'Các chủ đề tương tự trong cộng đồng'">{{ $isResolved ? 'Đã có câu trả lời được chấp nhận' : 'Cùng trao đổi và chia sẻ lời giải' }}</p>
               </div>
             </div>
-            <span class="qd-mini-badge qd-mini-badge--resolved" data-answers-resolved-badge @if(!$isResolved) hidden @endif>✓ Đã xong</span>
+            <span class="qd-mini-badge qd-mini-badge--resolved" data-answers-resolved-badge x-show="tab === 'answers'" @if(!$isResolved) hidden @endif>✓ Đã xong</span>
           </div>
 
-          <div class="qd-answers-list">
+          <div class="qd-pane-tabs" role="tablist" aria-label="Chuyển nội dung cột phải">
+            <button type="button"
+                    role="tab"
+                    class="qd-pane-tab"
+                    :class="{ 'is-active': tab === 'answers' }"
+                    :aria-selected="tab === 'answers'"
+                    @click="tab = 'answers'">
+              <span>Câu trả lời</span>
+              <span class="qd-pane-tab__badge">{{ $answerCount }}</span>
+            </button>
+            <button type="button"
+                    role="tab"
+                    class="qd-pane-tab"
+                    :class="{ 'is-active': tab === 'related' }"
+                    :aria-selected="tab === 'related'"
+                    @click="tab = 'related'">
+              <span>Bài liên quan</span>
+              <span class="qd-pane-tab__badge">{{ ($relatedQuestions ?? collect())->count() }}</span>
+            </button>
+          </div>
+
+          <div class="qd-answers-list" x-show="tab === 'answers'">
             @forelse($answers as $a)
               <x-post-card :model="$a" type="answer" :question="$question" :compact="true" />
             @empty
@@ -277,7 +298,7 @@
             @endif
           </div>
 
-          <section id="answer-form" class="qd-answer-composer" aria-labelledby="answer-form-heading">
+          <section id="answer-form" class="qd-answer-composer" aria-labelledby="answer-form-heading" x-show="tab === 'answers'">
             <h3 id="answer-form-heading" class="qd-answer-composer__title">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
@@ -314,6 +335,26 @@
               </div>
             @endauth
           </section>
+
+          <div class="qd-answers-list" x-show="tab === 'related'" x-cloak>
+            @forelse($relatedQuestions ?? collect() as $related)
+              <a href="{{ route('questions.show', $related) }}" class="detail-related-item">
+                <span class="detail-related-item__title">{{ $related->title }}</span>
+                <span class="detail-related-item__meta">
+                  @if($related->subject)
+                    <span class="detail-related-item__code">{{ $related->subject->code }}</span>
+                  @endif
+                  <span>{{ $related->score }} điểm</span>
+                  <span>·</span>
+                  <span>{{ $related->answers_count }} trả lời</span>
+                </span>
+              </a>
+            @empty
+              <div class="qd-answers-empty">
+                <p>Chưa có bài viết liên quan.</p>
+              </div>
+            @endforelse
+          </div>
         @else
           {{-- Bài chia sẻ: hiển thị thông tin & bài viết liên quan ở cột phải --}}
           <div class="qd-answers-header">

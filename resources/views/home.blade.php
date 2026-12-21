@@ -1,8 +1,10 @@
 <x-app-layout>
     <!-- Hero Section với Phối cảnh Không gian & Chiều sâu Hiện đại -->
-    <div class="home-hero relative overflow-hidden bg-gradient-to-br from-blue-900 via-indigo-900 to-slate-900 text-white shadow-xl">
+    <div class="home-hero relative overflow-visible bg-gradient-to-br from-blue-900 via-indigo-900 to-slate-900 text-white shadow-xl">
         <!-- Lớp phối cảnh hiệu ứng ánh sáng (Hero Scenery Aurora) -->
-        <div class="hero-aurora-glow" aria-hidden="true"></div>
+        <div class="home-hero__scenery" aria-hidden="true">
+            <div class="hero-aurora-glow"></div>
+        </div>
 
         <div class="home-hero__content max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 relative z-10">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -18,7 +20,7 @@
 
                     <!-- Form tìm kiếm lớn & Nút đăng bài -->
                     <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                        <form action="{{ route('questions.index') }}" method="GET" class="relative flex-1 group">
+                        <form action="{{ route('questions.index') }}" method="GET" class="relative flex-1 group" data-question-search>
                             <div class="flex items-center rounded-xl border border-white/20 bg-white/95 shadow-lg transition-all duration-200 focus-within:ring-2 focus-within:ring-blue-400">
                                 <span class="ml-3.5 flex shrink-0 items-center text-blue-300 transition-colors group-focus-within:text-blue-500" aria-hidden="true">
                                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -26,6 +28,9 @@
                                     </svg>
                                 </span>
                                 <input id="home-question-search" type="search" name="q" autocomplete="off" enterkeyhint="search"
+                                       aria-label="Tìm kiếm câu hỏi" aria-controls="home-question-search-results" aria-expanded="false"
+                                       data-question-search-input data-suggestions-url="{{ route('questions.search-suggestions') }}"
+                                       maxlength="100"
                                        placeholder="Tìm kiếm câu hỏi, môn học, từ khóa..."
                                        class="w-full min-w-0 appearance-none rounded-xl border-0 bg-transparent py-3 pl-3 pr-2 text-sm text-gray-900 placeholder-gray-400 shadow-none focus:outline-none focus:ring-0 sm:text-base">
                                 <button type="submit" aria-label="Tìm kiếm" title="Tìm kiếm"
@@ -35,6 +40,9 @@
                                     </svg>
                                 </button>
                             </div>
+                            <div id="home-question-search-results" data-question-search-results role="region"
+                                 aria-label="Gợi ý bài viết" hidden
+                                 class="absolute left-0 top-full z-50 mt-2 w-[min(48rem,calc(100vw-2rem))] max-h-[70vh] overflow-y-auto rounded-xl border-2 border-blue-200 bg-white p-2 text-gray-900 shadow-2xl ring-2 ring-blue-100"></div>
                         </form>
 
                         @auth

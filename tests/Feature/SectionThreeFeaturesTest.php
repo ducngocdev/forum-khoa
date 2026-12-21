@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\{Answer, AuditLog, Comment, DirectMessage, Question, Report, User};
+use App\Models\{Answer, AuditLog, Comment, DirectMessage, Question, Report, User, Vote};
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -43,6 +43,45 @@ class SectionThreeFeaturesTest extends TestCase
             ->assertSee($algoQuestion->title);
     }
 
+    public function test_live_search_suggestions_match_single_characters_and_paginate_four_visible_questions(): void
+    {
+        $user = User::factory()->create();
+
+        for ($i = 1; $i <= 7; $i++) {
+            Question::create([
+                'user_id' => $user->id,
+                'title' => "Question containing L {$i}",
+                'body' => "Searchable body {$i}",
+            ]);
+        }
+
+        Question::create([
+            'user_id' => $user->id,
+            'title' => 'Hidden L question',
+            'body' => 'This hidden question must not appear.',
+            'is_hidden' => true,
+        ]);
+
+        $firstPage = $this->getJson(route('questions.search-suggestions', ['q' => 'L']));
+        $firstPage
+            ->assertOk()
+            ->assertJsonCount(4, 'items')
+            ->assertJsonPath('current_page', 1)
+            ->assertJsonPath('last_page', 2)
+            ->assertJsonStructure(['items' => [['title', 'excerpt', 'url']]])
+            ->assertJsonMissing(['title' => 'Hidden L question']);
+
+        $secondPage = $this->getJson(route('questions.search-suggestions', ['q' => 'L', 'page' => 2]));
+        $secondPage
+            ->assertOk()
+            ->assertJsonCount(3, 'items')
+            ->assertJsonPath('current_page', 2)
+            ->assertJsonPath('last_page', 2)
+            ->assertJsonMissing(['title' => 'Hidden L question']);
+
+        $this->assertNotEquals($firstPage->json('items'), $secondPage->json('items'));
+    }
+
     public function test_question_answers_are_paginated(): void
     {
         $author = User::factory()->create();
@@ -79,7 +118,7 @@ class SectionThreeFeaturesTest extends TestCase
         $reporter = User::factory()->create();
         $moderator = User::factory()->create(['role' => 'moderator']);
 
-        for ($i = 1; $i <= 21; $i++) {
+        for ($i = 1; $i <= 5; $i++) {
             $question = Question::create([
                 'user_id' => $author->id,
                 'title' => "Reported question number {$i}",
@@ -100,11 +139,102 @@ class SectionThreeFeaturesTest extends TestCase
         $firstPage->assertOk()
             ->assertSee('data-report-id', false)
             ->assertSee('page=2', false)
+            ->assertDontSee('Showing 1 to 4 of')
+            ->assertSee('flex-nowrap', false)
+            ->assertSee('gap-0.5', false)
+            ->assertSee('h-6 w-6', false)
             ->assertDontSee('First-page-exclusion-sentinel');
 
         $this->get(route('moderation', ['page' => 2]))
             ->assertOk()
             ->assertSee('First-page-exclusion-sentinel');
+    }
+
+    public function test_moderation_panels_paginate_independently(): void
+    {
+        $author = User::factory()->create();
+        $reporter = User::factory()->create();
+        $moderator = User::factory()->create(['role' => 'moderator']);
+
+        for ($i = 1; $i <= 5; $i++) {
+            $question = Question::create([
+                'user_id' => $author->id,
+                'title' => "Panel question {$i}",
+                'body' => 'Enough body text for a moderation panel pagination test.',
+                'is_hidden' => true,
+                'created_at' => now()->addSeconds($i),
+                'updated_at' => now()->addSeconds($i),
+            ]);
+
+            Report::create([
+                'reporter_id' => $reporter->id,
+                'reportable_type' => Question::class,
+                'reportable_id' => $question->id,
+                'reason' => "Panel report {$i}",
+                'status' => 'pending',
+                'created_at' => now()->addSeconds($i),
+                'updated_at' => now()->addSeconds($i),
+            ]);
+
+            Vote::create([
+                'user_id' => User::factory()->create(['name' => "Voter {$i}"])->id,
+                'votable_type' => Question::class,
+                'votable_id' => $question->id,
+                'value' => 1,
+                'is_suspicious' => true,
+                'suspicion_reasons' => ['rapid_burst'],
+                'created_at' => now()->addSeconds($i),
+                'updated_at' => now()->addSeconds($i),
+            ]);
+
+            AuditLog::create([
+                'actor_id' => $moderator->id,
+                'action' => 'moderation.hidden',
+                'target_label' => "Panel audit {$i}",
+                'created_at' => now()->addSeconds($i),
+                'updated_at' => now()->addSeconds($i),
+            ]);
+        }
+
+        $this->actingAs($moderator)
+            ->get(route('moderation', [
+                'page' => 2,
+                'hidden_page' => 2,
+                'suspicious_page' => 2,
+                'audit_page' => 2,
+            ]))
+            ->assertOk()
+            ->assertSee('Panel report 1')
+            ->assertDontSee('Panel report 5')
+            ->assertSee('Panel question 1')
+            ->assertDontSee('Panel question 5')
+            ->assertSee('Voter 1')
+            ->assertDontSee('Voter 5')
+            ->assertSee('Panel audit 1')
+            ->assertDontSee('Panel audit 5');
+    }
+
+    public function test_hidden_moderation_items_are_not_truncated_before_pagination(): void
+    {
+        $author = User::factory()->create();
+        $moderator = User::factory()->create(['role' => 'moderator']);
+
+        for ($i = 1; $i <= 17; $i++) {
+            Question::create([
+                'user_id' => $author->id,
+                'title' => "Hidden panel item {$i}",
+                'body' => 'Hidden question used to verify moderation pagination.',
+                'is_hidden' => true,
+                'created_at' => now()->addSeconds($i),
+                'updated_at' => now()->addSeconds($i),
+            ]);
+        }
+
+        $this->actingAs($moderator)
+            ->get(route('moderation', ['hidden_page' => 5]))
+            ->assertOk()
+            ->assertSee('Hidden panel item 1')
+            ->assertDontSee('Hidden panel item 5');
     }
 
     public function test_dismissed_report_can_be_submitted_again_with_an_updated_reason(): void
@@ -199,7 +329,9 @@ class SectionThreeFeaturesTest extends TestCase
         ])->assertRedirect();
 
         $report = Report::firstOrFail();
-        $this->actingAs($moderator)->post(route('moderation.hide', $report))->assertRedirect();
+        $this->actingAs($moderator)->post(route('moderation.hide', $report), [
+            'moderation_reason' => 'Nội dung vi phạm quy định diễn đàn.',
+        ])->assertRedirect();
         $this->assertTrue($question->fresh()->is_hidden);
 
         // Hidden item shows up on moderation page with restore button
@@ -549,6 +681,11 @@ class SectionThreeFeaturesTest extends TestCase
             ->post(route('books.withdraw', $book))
             ->assertForbidden();
 
+        $this->actingAs($moderator)
+            ->get(route('books.index'))
+            ->assertOk()
+            ->assertSee('Lý do ẩn');
+
         $this->actingAs($owner)
             ->post(route('books.withdraw', $book))
             ->assertRedirect(route('books.index'))
@@ -574,8 +711,15 @@ class SectionThreeFeaturesTest extends TestCase
         $this->assertFalse($book->fresh()->is_hidden);
 
         $this->actingAs($moderator)
-            ->post(route('books.withdraw', $book))
+            ->post(route('books.withdraw', $book), ['book_id' => $book->id])
+            ->assertSessionHasErrors('moderation_reason');
+
+        $this->actingAs($moderator)
+            ->post(route('books.withdraw', $book), [
+                'moderation_reason' => 'Bài đăng không phù hợp quy định.',
+            ])
             ->assertRedirect(route('books.index'));
+        $this->assertTrue($owner->notifications()->where('data->type', 'content_removed')->exists());
 
         $this->actingAs($moderator)
             ->delete(route('moderation.hidden.destroy', ['type' => 'book', 'id' => $book->id]))

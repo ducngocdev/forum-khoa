@@ -247,7 +247,9 @@ class NotificationTest extends TestCase
 
         // Moderation hide -> author receives 'content_removed'
         $report = Report::firstOrFail();
-        $this->actingAs($moderator)->post(route('moderation.hide', $report));
+        $this->actingAs($moderator)->post(route('moderation.hide', $report), [
+            'moderation_reason' => 'Nội dung vi phạm quy định diễn đàn.',
+        ]);
 
         $this->assertTrue(
             $author->notifications()->where('data->type', 'content_removed')->exists()

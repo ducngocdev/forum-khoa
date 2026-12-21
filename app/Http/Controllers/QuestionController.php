@@ -87,6 +87,43 @@ class QuestionController extends Controller
         ]);
     }
 
+    public function searchSuggestions(Request $r)
+    {
+        $validated = $r->validate([
+            'q' => 'required|string|max:100',
+            'page' => 'sometimes|integer|min:1|max:1000',
+        ]);
+        $term = trim($validated['q']);
+        if ($term === '') {
+            return response()->json(['items' => [], 'current_page' => 1, 'last_page' => 1]);
+        }
+
+        $like = '%' . $term . '%';
+        $paginator = Question::query()
+            ->where('is_hidden', false)
+            ->where(fn ($query) => $query
+                ->where('title', 'like', $like)
+                ->orWhere('body', 'like', $like))
+            ->orderByDesc('is_pinned')
+            ->latest()
+            ->orderByDesc('id')
+            ->paginate(4, ['id', 'title', 'body'], 'page', $validated['page'] ?? 1);
+
+        $items = $paginator->getCollection()
+            ->map(fn ($question) => [
+                'title' => $question->title,
+                'excerpt' => Str::limit(strip_tags($question->body), 120),
+                'url' => route('questions.show', $question),
+            ])
+            ->values();
+
+        return response()->json([
+            'items' => $items,
+            'current_page' => $paginator->currentPage(),
+            'last_page' => max(1, $paginator->lastPage()),
+        ]);
+    }
+
     public function create()
     {
         return view('questions.create', [

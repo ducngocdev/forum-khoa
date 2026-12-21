@@ -27,7 +27,7 @@
         <div class="flex gap-6 items-start">
 
             {{-- ===== SIDEBAR LỌC BÊN TRÁI ===== --}}
-            <aside class="hidden lg:block w-56 shrink-0 sticky top-20 space-y-1">
+            <aside class="hidden lg:block w-56 shrink-0 sticky top-20 z-20 space-y-1">
                 <form method="GET" action="{{ route('questions.index') }}" id="filter-form">
 
                     {{-- Tiêu đề sidebar --}}
@@ -42,7 +42,7 @@
 
                     {{-- Ô tìm kiếm --}}
                     <div class="flex items-center gap-1 mb-3">
-                        <div class="relative min-w-0 flex-1">
+                        <div class="relative z-50 min-w-0 flex-1" data-question-search>
                             <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
@@ -50,8 +50,14 @@
                             </div>
                             <input id="question-search" type="search" name="q" value="{{ request('q') }}"
                                    autocomplete="off" enterkeyhint="search" aria-label="Tìm kiếm câu hỏi"
+                                   aria-controls="question-search-results" aria-expanded="false"
+                                   data-question-search-input data-suggestions-url="{{ route('questions.search-suggestions') }}"
+                                   maxlength="100"
                                    placeholder="Tìm kiếm..."
                                    class="w-full pl-8 pr-2 py-2 text-xs bg-white border border-gray-200 rounded-lg focus:ring-1 focus:ring-blue-500 focus:border-blue-500 shadow-sm">
+                            <div id="question-search-results" data-question-search-results role="region"
+                                 aria-label="Gợi ý bài viết" hidden
+                                 class="absolute left-0 top-full z-50 mt-1 w-[min(48rem,calc(100vw-2rem))] max-h-[70vh] overflow-y-auto rounded-xl border-2 border-blue-200 bg-white p-2 shadow-2xl ring-2 ring-blue-100"></div>
                         </div>
                         <button id="question-search-submit" type="submit" aria-label="Tìm kiếm" title="Tìm kiếm"
                                 class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-blue-200 bg-blue-50 text-blue-700 transition-colors hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500">
@@ -220,7 +226,7 @@
                         @foreach(request()->except('q', 'page') as $key => $val)
                             <input type="hidden" name="{{ $key }}" value="{{ $val }}">
                         @endforeach
-                        <div class="relative flex-1">
+                        <div class="relative z-50 flex-1" data-question-search>
                             <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
@@ -228,8 +234,14 @@
                             </div>
                             <input id="question-search-mobile" type="search" name="q" value="{{ request('q') }}"
                                    autocomplete="off" enterkeyhint="search" aria-label="Tìm kiếm bài viết"
+                                   aria-controls="question-search-mobile-results" aria-expanded="false"
+                                   data-question-search-input data-suggestions-url="{{ route('questions.search-suggestions') }}"
+                                   maxlength="100"
                                    placeholder="Tìm kiếm bài viết..."
                                    class="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+                            <div id="question-search-mobile-results" data-question-search-results role="region"
+                                 aria-label="Gợi ý bài viết" hidden
+                                 class="absolute left-0 top-full z-50 mt-1 w-[min(48rem,calc(100vw-2rem))] max-h-[70vh] overflow-y-auto rounded-xl border-2 border-blue-200 bg-white p-2 shadow-2xl ring-2 ring-blue-100"></div>
                         </div>
                         <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors shadow-sm shrink-0">
                             Tìm
@@ -310,4 +322,5 @@
 
         </div>
     </div>
+
 </x-app-layout>

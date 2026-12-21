@@ -119,7 +119,9 @@ class HiddenQuestionPolicyTest extends TestCase
         ]);
 
         $this->actingAs($moderator)
-            ->post(route('moderation.hide', $report))
+            ->post(route('moderation.hide', $report), [
+                'moderation_reason' => 'Nội dung vi phạm quy định.',
+            ])
             ->assertRedirect();
 
         $this->assertNull($question->fresh()->accepted_answer_id);

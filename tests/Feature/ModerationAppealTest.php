@@ -40,7 +40,9 @@ class ModerationAppealTest extends TestCase
         ]);
 
         $this->actingAs($originalModerator)
-            ->post(route('moderation.hide', $report))
+            ->post(route('moderation.hide', $report), [
+                'moderation_reason' => 'Nội dung vi phạm quy định diễn đàn.',
+            ])
             ->assertRedirect();
         $this->assertSame(0, $author->fresh()->reputation);
         $this->assertNull($question->fresh()->accepted_answer_id);
