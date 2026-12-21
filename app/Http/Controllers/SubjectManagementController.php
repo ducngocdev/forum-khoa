@@ -36,6 +36,24 @@ class SubjectManagementController extends Controller
         return redirect()->route('admin.subjects.index')->with('status', 'Đã thêm môn học.');
     }
 
+    public function update(Request $request, Subject $subject)
+    {
+        abort_unless($request->user()->isAdmin(), 403);
+
+        $request->merge([
+            'code' => strtoupper(trim((string) $request->input('code'))),
+        ]);
+
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:50', Rule::unique('subjects', 'code')->ignore($subject->getKey())],
+            'name' => ['required', 'string', 'max:255'],
+        ]);
+
+        $subject->update($data);
+
+        return redirect()->route('admin.subjects.index')->with('status', 'Đã cập nhật môn học.');
+    }
+
     public function destroy(Request $request, Subject $subject)
     {
         abort_unless($request->user()->isAdmin(), 403);

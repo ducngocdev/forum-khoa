@@ -56,6 +56,46 @@ class SubjectManagementTest extends TestCase
         $this->assertSame(1, Subject::count());
     }
 
+    public function test_only_administrators_can_update_subjects(): void
+    {
+        $subject = Subject::create(['code' => 'CS101', 'name' => 'Lập trình căn bản']);
+        $student = User::factory()->create(['role' => 'student']);
+
+        $this->actingAs($student)
+            ->patch(route('admin.subjects.update', $subject), [
+                'code' => 'CS111',
+                'name' => 'Lập trình nâng cao',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame('CS101', $subject->refresh()->getAttribute('code'));
+    }
+
+    public function test_administrator_can_update_subject_and_duplicate_codes_are_rejected(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $subject = Subject::create(['code' => 'CS102', 'name' => 'Cơ sở dữ liệu']);
+        Subject::create(['code' => 'CS103', 'name' => 'Hệ điều hành']);
+        $this->actingAs($admin);
+
+        $this->patch(route('admin.subjects.update', $subject), [
+            'code' => 'cs102',
+            'name' => 'Cơ sở dữ liệu nâng cao',
+        ])->assertRedirect(route('admin.subjects.index'))
+            ->assertSessionHas('status', 'Đã cập nhật môn học.');
+
+        $this->assertDatabaseHas('subjects', [
+            'id' => $subject->getKey(),
+            'code' => 'CS102',
+            'name' => 'Cơ sở dữ liệu nâng cao',
+        ]);
+
+        $this->patch(route('admin.subjects.update', $subject), [
+            'code' => 'CS103',
+            'name' => 'Tên khác',
+        ])->assertSessionHasErrors('code');
+    }
+
     public function test_only_administrators_can_delete_subjects(): void
     {
         $subject = Subject::create(['code' => 'CS101', 'name' => 'Lập trình căn bản']);

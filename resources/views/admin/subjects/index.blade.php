@@ -57,8 +57,21 @@
                     <tbody class="divide-y divide-gray-100">
                         @forelse($subjects as $subject)
                             <tr>
-                                <td class="whitespace-nowrap px-5 py-3 font-mono text-gray-700">{{ $subject->code }}</td>
-                                <td class="px-5 py-3 text-gray-900">{{ $subject->name }}</td>
+                                <td class="px-5 py-3" colspan="2">
+                                    <form method="POST" action="{{ route('admin.subjects.update', $subject) }}" class="flex flex-col gap-2 sm:flex-row">
+                                        @csrf
+                                        @method('PATCH')
+                                        <label class="sr-only" for="edit-code-{{ $subject->id }}">Mã môn học</label>
+                                        <input id="edit-code-{{ $subject->id }}" name="code" value="{{ $subject->code }}" required maxlength="50"
+                                               class="w-full rounded-lg border-gray-300 font-mono text-sm focus:border-blue-500 focus:ring-blue-500 sm:w-36">
+                                        <label class="sr-only" for="edit-name-{{ $subject->id }}">Tên môn học</label>
+                                        <input id="edit-name-{{ $subject->id }}" name="name" value="{{ $subject->name }}" required maxlength="255"
+                                               class="w-full rounded-lg border-gray-300 text-sm focus:border-blue-500 focus:ring-blue-500">
+                                        <button class="shrink-0 rounded-lg border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">
+                                            Lưu
+                                        </button>
+                                    </form>
+                                </td>
                                 <td class="px-5 py-3 text-right">
                                     <form method="POST" action="{{ route('admin.subjects.destroy', $subject) }}"
                                           onsubmit="return confirm('Xóa môn học này? Các bài viết đang dùng môn học sẽ chuyển sang trạng thái chưa chọn môn.')">
