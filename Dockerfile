@@ -1,7 +1,7 @@
 FROM php:8.2-cli
 
 RUN apt-get update \
-    && apt-get install -y git unzip libpng-dev libjpeg-dev libonig-dev libxml2-dev \
+    && apt-get install -y git unzip libpng-dev libjpeg-dev libonig-dev libxml2-dev libsqlite3-dev \
     && docker-php-ext-install pdo_mysql pdo_sqlite mbstring gd \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
