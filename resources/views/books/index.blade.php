@@ -42,11 +42,15 @@
             <div class="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300 font-medium">
                 ✓ Đã đăng thông tin sách thành công.
             </div>
+        @elseif(session('status') === 'book-withdrawn')
+            <div class="rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 px-4 py-3 text-sm text-amber-800 dark:text-amber-300 font-medium">
+                ✓ Đã thu hồi bài đăng sách.
+            </div>
         @endif
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             @forelse($books as $book)
-                <article class="reveal bg-white/90 dark:bg-gray-800/90 backdrop-blur-md rounded-2xl border border-gray-100 dark:border-gray-700/80 shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-300 p-5 flex flex-col justify-between">
+                <article id="book-{{ $book->id }}" class="reveal bg-white/90 dark:bg-gray-800/90 backdrop-blur-md rounded-2xl border border-gray-100 dark:border-gray-700/80 shadow-xs hover:shadow-lg hover:-translate-y-1 transition-all duration-300 p-5 flex flex-col justify-between">
                     <div>
                         @if($book->image_path)
                             <div class="mb-4 h-48 w-full overflow-hidden rounded-xl bg-gray-100 dark:bg-gray-700">
@@ -80,7 +84,57 @@
                                 <span class="text-gray-400">LH: {{ $book->contact }}</span>
                             @endif
                         </div>
+                        @auth
+                            @if(auth()->id() === $book->user_id || auth()->user()->isModerator())
+                                <div class="pt-2 flex justify-end">
+                                    @if(auth()->id() === $book->user_id)
+                                        <form method="POST" action="{{ route('books.withdraw', $book) }}" onsubmit="return confirm('Thu hồi bài đăng sách này?');">
+                                            @csrf
+                                            <button type="submit" class="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 transition hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-900/50">
+                                                Thu hồi
+                                            </button>
+                                        </form>
+                                    @else
+                                        <details class="w-full" @if(old('book_id') == $book->id) open @endif>
+                                            <summary class="inline-flex cursor-pointer rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+                                                Ẩn bài đăng sách
+                                            </summary>
+                                            <form method="POST" action="{{ route('books.withdraw', $book) }}" class="mt-2 w-full space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-800/60 dark:bg-amber-950/30">
+                                                @csrf
+                                                <input type="hidden" name="book_id" value="{{ $book->id }}">
+                                                <label for="book-withdrawal-reason-{{ $book->id }}" class="block text-[11px] font-semibold text-gray-600 dark:text-gray-300">Lý do ẩn</label>
+                                                <textarea id="book-withdrawal-reason-{{ $book->id }}" name="moderation_reason" required minlength="5" maxlength="255" rows="2" class="w-full rounded-lg border-gray-200 text-xs dark:border-gray-700 dark:bg-gray-900" placeholder="Nhập lý do ẩn bài đăng">{{ old('book_id') == $book->id ? old('moderation_reason') : '' }}</textarea>
+                                                @if(old('book_id') == $book->id)
+                                                    @error('moderation_reason')
+                                                        <p role="alert" class="text-xs font-medium text-red-700">{{ $message }}</p>
+                                                    @enderror
+                                                @endif
+                                                <button type="submit" class="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-700 transition hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-900/50">
+                                                    Xác nhận ẩn
+                                                </button>
+                                            </form>
+                                        </details>
+                                    @endif
+                                </div>
+                            @endif
+                        @endauth
                     </div>
+                    @auth
+                        @if(auth()->id() !== $book->user_id)
+                            <div class="mt-3 border-t border-gray-100 pt-3 dark:border-gray-700/60">
+                                <details class="report-action">
+                                    <summary><span>Báo cáo</span></summary>
+                                    <form method="POST" action="{{ route('reports.store') }}">
+                                        @csrf
+                                        <input type="hidden" name="type" value="book">
+                                        <input type="hidden" name="id" value="{{ $book->id }}">
+                                        <input name="reason" required minlength="5" maxlength="255" placeholder="Lý do báo cáo">
+                                        <button>Gửi</button>
+                                    </form>
+                                </details>
+                            </div>
+                        @endif
+                    @endauth
                 </article>
             @empty
                 <div class="sm:col-span-2 lg:col-span-3 bg-white/90 dark:bg-gray-800/90 rounded-2xl border border-gray-100 dark:border-gray-700/80 p-12 text-center text-gray-400">

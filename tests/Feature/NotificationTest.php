@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Answer;
 use App\Models\Question;
+use App\Models\Report;
 use App\Models\Subject;
 use App\Models\User;
 use App\Notifications\AcceptedAnswerNotification;
+use App\Notifications\ForumActivityNotification;
 use App\Notifications\NewAnswerNotification;
 use App\Notifications\NewCommentNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -138,6 +140,34 @@ class NotificationTest extends TestCase
         $this->assertEquals(0, $user->unreadNotifications()->count());
     }
 
+    public function test_notification_links_keep_the_current_host(): void
+    {
+        $user = User::factory()->create();
+        $question = Question::create([
+            'user_id' => $user->id,
+            'title' => 'Câu hỏi kiểm tra liên kết thông báo hiện tại',
+            'body' => 'Nội dung câu hỏi dài hơn hai mươi ký tự hợp lệ.',
+            'post_type' => 'question',
+        ]);
+        $user->notify(new ForumActivityNotification(
+            'reputation_up',
+            'Điểm uy tín tăng',
+            'Bạn vừa nhận điểm uy tín.',
+            "http://localhost:8000/questions/{$question->id}#answer-1"
+        ));
+        $notification = $user->notifications()->firstOrFail();
+        $target = "/questions/{$question->id}#answer-1";
+
+        $this->actingAs($user)
+            ->getJson(route('notifications.unread'))
+            ->assertJsonPath('notifications.0.data.url', $target);
+
+        \Illuminate\Support\Facades\URL::forceRootUrl('http://127.0.0.1:8000');
+
+        $this->post("/notifications/{$notification->id}/read")
+            ->assertRedirect("http://127.0.0.1:8000/questions/{$question->id}#answer-1");
+    }
+
     public function test_grouped_subjects_rendered_in_forms(): void
     {
         $user = User::factory()->create();
@@ -162,5 +192,80 @@ class NotificationTest extends TestCase
         $editResponse = $this->actingAs($user)->get(route('questions.edit', $question));
         $editResponse->assertOk();
         $editResponse->assertSee('ITEC3402');
+    }
+
+    public function test_notifications_sent_for_downvote_unaccept_report_and_content_removal(): void
+    {
+        $author = User::factory()->create(['reputation' => 30]);
+        $asker = User::factory()->create(['reputation' => 30]);
+        $moderator = User::factory()->create(['role' => 'moderator', 'reputation' => 30]);
+
+        $question = Question::create([
+            'user_id' => $asker->id,
+            'title' => 'Câu hỏi kiểm tra thông báo trừ điểm và báo cáo',
+            'body' => 'Nội dung câu hỏi đủ hai mươi ký tự hợp lệ.',
+            'post_type' => 'question',
+        ]);
+        $answer = Answer::create([
+            'question_id' => $question->id,
+            'user_id' => $author->id,
+            'body' => 'Câu trả lời mẫu để kiểm tra các loại thông báo.',
+        ]);
+
+        // Accept then unaccept -> both accepted and reputation_deducted notifications
+        $this->actingAs($asker)->post(route('answers.accept', $answer));
+        $this->actingAs($asker)->post(route('answers.accept', $answer));
+
+        $this->assertTrue(
+            $author->notifications()->where('data->type', 'reputation_deducted')->exists()
+        );
+
+        // Downvote -> reputation_deducted notification
+        $this->actingAs($asker)->post(route('votes.store'), [
+            'type' => 'answer',
+            'id' => $answer->id,
+            'value' => -1,
+        ]);
+        $this->assertSame(
+            2,
+            $author->notifications()->where('data->type', 'reputation_deducted')->count()
+        );
+
+        // Report -> author receives 'reported' and moderator receives 'moderation_report'
+        $this->actingAs($asker)->post(route('reports.store'), [
+            'type' => 'answer',
+            'id' => $answer->id,
+            'reason' => 'Nội dung chưa phù hợp với chủ đề.',
+        ]);
+
+        $this->assertTrue(
+            $author->notifications()->where('data->type', 'reported')->exists()
+        );
+        $this->assertTrue(
+            $moderator->notifications()->where('data->type', 'moderation_report')->exists()
+        );
+
+        // Moderation hide -> author receives 'content_removed'
+        $report = Report::firstOrFail();
+        $this->actingAs($moderator)->post(route('moderation.hide', $report), [
+            'moderation_reason' => 'Nội dung vi phạm quy định diễn đàn.',
+        ]);
+
+        $this->assertTrue(
+            $author->notifications()->where('data->type', 'content_removed')->exists()
+        );
+
+        // Top navbar bell is removed while orange floating bubble remains
+        $this->actingAs($author)
+            ->get(route('questions.index'))
+            ->assertOk()
+            ->assertSee('Mở bảng thông báo')
+            ->assertDontSee('aria-label="Thông báo"', false);
+
+        // Unread endpoint returns only unread notifications
+        $this->actingAs($author)
+            ->getJson(route('notifications.unread'))
+            ->assertOk()
+            ->assertJsonPath('unread_count', $author->unreadNotifications()->count());
     }
 }

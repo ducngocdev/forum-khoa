@@ -5,6 +5,8 @@
 .env.production
 .phpactor.json
 .phpunit.result.cache
+/phpunit.mysql.xml
+/database/browser-tests.sqlite
 /.fleet
 /.idea
 /.nova
@@ -13,6 +15,8 @@
 /.zed
 /auth.json
 /node_modules
+/playwright-report
+/test-results
 /public/build
 /public/hot
 /public/storage

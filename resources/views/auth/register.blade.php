@@ -22,7 +22,7 @@
 
             <div class="auth-field">
                 <label for="email">Địa chỉ email</label>
-                <input id="email" name="email" type="email" value="{{ old('email') }}" placeholder="ban@email.com" autocomplete="username" required data-auth-email>
+                <input id="email" name="email" type="email" value="{{ old('email') }}" placeholder="ban@email.com" autocomplete="username" pattern="[^\s@]+@(?:gmail\.com|(?!(?:[^.\s@]+\.)*(?:gmail|gmaii)\.)[^\s@]+\.[^\s@]{2,})" title="Nếu sử dụng Gmail, tên miền phải chính xác là gmail.com." required data-auth-email>
                 <x-input-error :messages="$errors->get('email')" class="auth-error" />
             </div>
 

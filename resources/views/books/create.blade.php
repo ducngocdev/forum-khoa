@@ -23,7 +23,7 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('books.store') }}" enctype="multipart/form-data" class="question-composer space-y-5">
+                <form method="POST" action="{{ route('books.store') }}" enctype="multipart/form-data" novalidate class="question-composer space-y-5">
                     @csrf
                     <div class="question-composer__intro">
                         <span class="question-composer__icon" aria-hidden="true">

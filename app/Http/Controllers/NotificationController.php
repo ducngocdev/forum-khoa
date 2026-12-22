@@ -21,8 +21,7 @@ class NotificationController extends Controller
             return response()->json(['success' => true]);
         }
 
-        $url = $notification->data['url'] ?? route('notifications.index');
-        return redirect($url);
+        return redirect($this->localNotificationUrl($notification->data['url'] ?? null));
     }
 
     public function markAllAsRead(Request $r)
@@ -40,10 +39,15 @@ class NotificationController extends Controller
     {
         $user = $r->user();
         $unreadCount = $user->unreadNotifications()->count();
-        $latest = $user->notifications()->take(6)->get()->map(function ($n) {
+        $latest = $user->unreadNotifications()->take(10)->get()->map(function ($n) {
+            $data = $n->data;
+            if (isset($data['url'])) {
+                $data['url'] = $this->localNotificationUrl($data['url']);
+            }
+
             return [
                 'id' => $n->id,
-                'data' => $n->data,
+                'data' => $data,
                 'read_at' => $n->read_at,
                 'created_at_human' => $n->created_at->diffForHumans(),
             ];
@@ -53,5 +57,25 @@ class NotificationController extends Controller
             'unread_count' => $unreadCount,
             'notifications' => $latest,
         ]);
+    }
+
+    private function localNotificationUrl(mixed $url): string
+    {
+        if (! is_string($url) || $url === '') {
+            return route('notifications.index', [], false);
+        }
+
+        $parts = parse_url($url);
+        if ($parts === false
+            || ! isset($parts['path'])
+            || ! str_starts_with($parts['path'], '/')
+            || str_starts_with($parts['path'], '//')
+            || str_contains($parts['path'], '\\')) {
+            return route('notifications.index', [], false);
+        }
+
+        return $parts['path']
+            . (isset($parts['query']) ? '?' . $parts['query'] : '')
+            . (isset($parts['fragment']) ? '#' . $parts['fragment'] : '');
     }
 }

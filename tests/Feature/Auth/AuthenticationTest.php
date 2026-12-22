@@ -4,6 +4,8 @@ namespace Tests\Feature\Auth;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Session\TokenMismatchException;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
@@ -51,5 +53,15 @@ class AuthenticationTest extends TestCase
 
         $this->assertGuest();
         $response->assertRedirect('/');
+    }
+
+    public function test_expired_session_shows_vietnamese_recovery_page(): void
+    {
+        Route::get('/__test/session-expired', fn () => throw new TokenMismatchException);
+
+        $this->get('/__test/session-expired')
+            ->assertStatus(419)
+            ->assertSee('Phiên làm việc đã hết hạn')
+            ->assertSee('Mở lại trang đăng nhập');
     }
 }

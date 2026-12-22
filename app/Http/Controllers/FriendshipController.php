@@ -9,6 +9,7 @@ use App\Notifications\FriendRequestNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 class FriendshipController extends Controller
 {
@@ -104,6 +105,10 @@ class FriendshipController extends Controller
             return back()->with('error', 'Tài khoản người dùng này đang bị tạm khóa.');
         }
 
+        if ($currentUser->isBlockedWith($user)) {
+            return back()->with('error', 'Không thể gửi lời mời kết bạn do một trong hai người đã chặn liên lạc.');
+        }
+
         $existing = Friendship::between($currentUser->id, $user->id)->first();
 
         if ($existing) {
@@ -136,9 +141,17 @@ class FriendshipController extends Controller
     /**
      * Chấp nhận lời mời kết bạn
      */
-    public function acceptRequest(Request $request, User $user): RedirectResponse
+    public function acceptRequest(Request $request, User $user): Response
     {
         $currentUser = $request->user();
+
+        if ($user->is_banned) {
+            return $this->friendRequestResponse($request, 'Tài khoản người dùng này đang bị tạm khóa.', true, 422);
+        }
+
+        if ($currentUser->isBlockedWith($user)) {
+            return $this->friendRequestResponse($request, 'Không thể chấp nhận kết bạn do đang có chặn liên lạc.', true, 422);
+        }
 
         $friendship = Friendship::where('user_id', $user->id)
             ->where('friend_id', $currentUser->id)
@@ -146,20 +159,20 @@ class FriendshipController extends Controller
             ->first();
 
         if (!$friendship) {
-            return back()->with('error', 'Không tìm thấy lời mời kết bạn tương ứng.');
+            return $this->friendRequestResponse($request, 'Không tìm thấy lời mời kết bạn tương ứng.', true, 404);
         }
 
         $friendship->update(['status' => 'accepted']);
 
         $user->notify(new FriendAcceptedNotification($currentUser));
 
-        return back()->with('status', 'Bạn và ' . $user->name . ' hiện đã trở thành bạn bè!');
+        return $this->friendRequestResponse($request, 'Bạn và ' . $user->name . ' hiện đã trở thành bạn bè!');
     }
 
     /**
      * Từ chối lời mời kết bạn
      */
-    public function declineRequest(Request $request, User $user): RedirectResponse
+    public function declineRequest(Request $request, User $user): Response
     {
         $currentUser = $request->user();
 
@@ -172,7 +185,20 @@ class FriendshipController extends Controller
             $friendship->delete();
         }
 
-        return back()->with('status', 'Đã từ chối lời mời kết bạn từ ' . $user->name . '.');
+        return $this->friendRequestResponse($request, 'Đã từ chối lời mời kết bạn từ ' . $user->name . '.');
+    }
+
+    private function friendRequestResponse(
+        Request $request,
+        string $message,
+        bool $isError = false,
+        int $status = 200
+    ): Response {
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $message], $status);
+        }
+
+        return back()->with($isError ? 'error' : 'status', $message);
     }
 
     /**

@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Book;
+use App\Models\{AuditLog, Book, Report};
+use App\Notifications\ForumActivityNotification;
+use App\Support\Forum;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\{DB, File};
 use Illuminate\Support\Str;
 use Closure;
 use Illuminate\View\View;
@@ -17,6 +19,7 @@ class BookController extends Controller
     {
         $books = Book::with('user')
             ->where('status', 'available')
+            ->where('is_hidden', false)
             ->when($request->filled('type'), fn ($query) => $query->where('type', $request->string('type')))
             ->when($request->filled('q'), fn ($query) => $query->where(function ($query) use ($request) {
                 $term = '%' . $request->string('q') . '%';
@@ -66,6 +69,44 @@ class BookController extends Controller
         }
 
         return redirect()->route('profile.edit')->with('status', 'book-updated');
+    }
+
+    public function withdraw(Request $request, Book $book): RedirectResponse
+    {
+        $actor = $request->user();
+        abort_unless($book->user_id === $actor->id || $actor->isModerator(), 403);
+        abort_if($book->is_hidden, 404);
+
+        $reason = $book->user_id === $actor->id
+            ? null
+            : $request->validate(['moderation_reason' => 'required|string|min:5|max:255'])['moderation_reason'];
+
+        DB::transaction(function () use ($actor, $book, $reason) {
+            $book->update(['is_hidden' => true]);
+
+            if ($reason !== null) {
+                AuditLog::record(
+                    $actor,
+                    'moderation.hidden',
+                    $book,
+                    'Bài đăng sách: ' . $book->title,
+                    $reason,
+                    ['reason_source' => 'moderator']
+                );
+                Report::where('reportable_type', $book::class)
+                    ->where('reportable_id', $book->id)
+                    ->where('status', 'pending')
+                    ->update(['status' => 'resolved', 'handled_by' => $actor->id]);
+                $book->user->notify(new ForumActivityNotification(
+                    'content_removed',
+                    'Bài đăng sách của bạn đã bị ẩn',
+                    'Bài đăng sách "' . $book->title . '" đã bị quản trị viên ẩn. Lý do: ' . $reason,
+                    route('withdrawn.show', ['type' => Forum::typeFor($book), 'id' => $book->id])
+                ));
+            }
+        });
+
+        return redirect()->route('books.index')->with('status', 'book-withdrawn');
     }
 
     public function destroy(Request $request, Book $book): RedirectResponse

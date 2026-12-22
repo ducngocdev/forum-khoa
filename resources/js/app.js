@@ -1,5 +1,6 @@
 import './bootstrap';
 import './animations';
+import './question-search-suggestions';
 import { initInlineComments } from './inline-comments';
 import hljs from 'highlight.js/lib/common';
 import 'highlight.js/styles/atom-one-dark.css';
@@ -42,48 +43,429 @@ themeButtons.forEach((button) => {
     });
 });
 
-const authYeti = document.querySelector('[data-auth-yeti]');
-const authEmail = document.querySelector('[data-auth-email]');
+function updateVoteButtons(form, userVote) {
+    const activeVote = Number(userVote) || 0;
+    const upButton = form.querySelector('button[name="value"][value="1"]');
+    const downButton = form.querySelector('button[name="value"][value="-1"]');
 
-if (authYeti && authEmail) {
-    const updateEmailExpression = () => {
-        authYeti.classList.toggle('is-email-active', authEmail.value.length > 0);
-    };
+    [[upButton, 1, 'is-active-up'], [downButton, -1, 'is-active-down']].forEach(([button, value, activeClass]) => {
+        if (!(button instanceof HTMLButtonElement)) return;
 
-    const updatePasswordExpression = () => {
-        const activePassword = document.activeElement?.closest?.('[data-auth-password]');
-        const isPasswordInput = activePassword instanceof HTMLInputElement;
-        const isVisible = isPasswordInput && activePassword.type === 'text';
-
-        authYeti.classList.toggle('is-password-focused', isPasswordInput && !isVisible);
-        authYeti.classList.toggle('is-password-visible', isVisible);
-    };
-
-    authEmail.addEventListener('input', updateEmailExpression);
-    updateEmailExpression();
-
-    document.querySelectorAll('[data-auth-password]').forEach((passwordInput) => {
-        passwordInput.addEventListener('focus', updatePasswordExpression);
-        passwordInput.addEventListener('blur', updatePasswordExpression);
-    });
-
-    document.querySelectorAll('[data-password-toggle]').forEach((toggle) => {
-        toggle.addEventListener('click', () => {
-            const passwordInput = toggle.closest('.auth-password-control')?.querySelector('[data-auth-password]');
-            if (!(passwordInput instanceof HTMLInputElement)) {
-                return;
-            }
-
-            const showPassword = passwordInput.type === 'password';
-            passwordInput.type = showPassword ? 'text' : 'password';
-            toggle.textContent = showPassword ? 'Ẩn' : 'Hiện';
-            toggle.setAttribute('aria-label', showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
-            toggle.setAttribute('aria-pressed', String(showPassword));
-            passwordInput.focus();
-            updatePasswordExpression();
-        });
+        const isActive = activeVote === value;
+        button.classList.toggle(activeClass, isActive);
+        button.setAttribute('aria-pressed', String(isActive));
+        button.title = isActive
+            ? 'Bấm lại để hủy bình chọn'
+            : (value === 1 ? 'Hữu ích (+1)' : 'Chưa hữu ích (-1)');
     });
 }
+
+document.addEventListener('submit', async (event) => {
+    const form = event.target.closest('form[data-vote-form]');
+    if (!form) return;
+
+    const button = event.submitter;
+    if (!(button instanceof HTMLButtonElement)) return;
+
+    event.preventDefault();
+    if (form.dataset.submitting === 'true') return;
+
+    const buttons = Array.from(form.querySelectorAll('button[name="value"]'));
+    const score = form.querySelector('[data-vote-score]');
+    if (!score) return;
+
+    const feedback = form.querySelector('[data-vote-feedback]');
+    const previousScore = Number(score.textContent || 0);
+    const previousVote = Number(form.querySelector('button[aria-pressed="true"]')?.value || 0);
+    const requestedVote = Number(button.value);
+    const nextVote = previousVote === requestedVote ? 0 : requestedVote;
+    const originalButtonContent = button.innerHTML;
+    const formData = new FormData(form);
+
+    form.dataset.submitting = 'true';
+    formData.set('value', button.value);
+    buttons.forEach((voteButton) => {
+        voteButton.disabled = true;
+    });
+    button.setAttribute('aria-busy', 'true');
+    button.innerHTML = '<svg class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg>';
+
+    score.textContent = String(previousScore + nextVote - previousVote);
+    updateVoteButtons(form, nextVote);
+    if (feedback) {
+        feedback.className = 'sr-only';
+        feedback.textContent = '';
+    }
+
+    try {
+        const response = await fetch(form.action, {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: formData,
+            credentials: 'same-origin',
+        });
+        let result;
+
+        try {
+            result = await response.json();
+        } catch {
+            throw new Error('Không nhận được phản hồi hợp lệ từ máy chủ.');
+        }
+
+        if (!response.ok) {
+            throw new Error(result.message || 'Không thể cập nhật bình chọn.');
+        }
+
+        if (!Number.isFinite(Number(result.score))) {
+            throw new Error('Máy chủ trả về điểm bình chọn không hợp lệ.');
+        }
+
+        score.textContent = String(result.score);
+        updateVoteButtons(form, result.user_vote);
+        if (feedback && result.is_suspicious) {
+            feedback.className = 'max-w-[120px] text-[10px] leading-tight text-amber-700 dark:text-amber-300';
+            feedback.textContent = result.message || 'Phiếu đang chờ kiểm duyệt và chưa được tính điểm.';
+        }
+    } catch (error) {
+        score.textContent = String(previousScore);
+        updateVoteButtons(form, previousVote);
+        if (feedback) {
+            feedback.className = 'text-[10px] leading-tight text-rose-600 dark:text-rose-400';
+            feedback.textContent = error instanceof TypeError
+                ? 'Không thể kết nối. Bình chọn đã được hoàn tác.'
+                : (error instanceof Error ? error.message : 'Bình chọn thất bại. Đã hoàn tác thao tác.');
+        }
+    } finally {
+        buttons.forEach((voteButton) => {
+            voteButton.disabled = false;
+        });
+        button.removeAttribute('aria-busy');
+        button.innerHTML = originalButtonContent;
+        delete form.dataset.submitting;
+    }
+});
+
+document.addEventListener('submit', async (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.matches('form[data-accept-form]')) return;
+
+    const button = form.querySelector('button[type="submit"]');
+    if (!(button instanceof HTMLButtonElement)) return;
+
+    event.preventDefault();
+    if (form.dataset.submitting === 'true') return;
+
+    form.dataset.submitting = 'true';
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+
+    try {
+        const response = await fetch(form.action, {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: new FormData(form),
+            credentials: 'same-origin',
+        });
+
+        const result = await response.json();
+        if (!response.ok || !('accepted_answer_id' in result)) {
+            throw new Error(result.message || 'Không thể cập nhật đáp án đúng.');
+        }
+
+        const acceptedId = result.accepted_answer_id !== null ? String(result.accepted_answer_id) : null;
+
+        document.querySelectorAll('form[data-accept-form]').forEach((acceptForm) => {
+            const isAccepted = acceptedId !== null && acceptForm.dataset.answerId === acceptedId;
+            const acceptBtn = acceptForm.querySelector('.post-accept-pill');
+            const acceptLabel = acceptForm.querySelector('[data-accept-label]');
+            const card = acceptForm.closest('.post-card');
+            const contentWrap = card?.querySelector('.post-content-wrap');
+
+            card?.classList.toggle('post-card--accepted', isAccepted);
+            contentWrap?.classList.toggle('is-accepted', isAccepted);
+            if (acceptBtn) {
+                acceptBtn.classList.toggle('is-accepted', isAccepted);
+                acceptBtn.setAttribute('aria-pressed', String(isAccepted));
+                acceptBtn.setAttribute(
+                    'aria-label',
+                    isAccepted ? 'Bỏ chọn đáp án đúng' : 'Chọn câu trả lời này làm đáp án đúng',
+                );
+                acceptBtn.setAttribute(
+                    'title',
+                    isAccepted
+                        ? 'Bỏ đánh dấu câu trả lời này là đáp án đúng'
+                        : 'Đánh dấu câu trả lời này là đáp án đúng cho câu hỏi của bạn.',
+                );
+            }
+            if (acceptLabel) {
+                acceptLabel.textContent = isAccepted ? 'Đã chọn đáp án' : 'Chọn đáp án đúng';
+            }
+        });
+
+        const resolvedBadge = document.querySelector('[data-answers-resolved-badge]');
+        if (resolvedBadge instanceof HTMLElement) {
+            resolvedBadge.hidden = acceptedId === null;
+        }
+        const subtitle = document.querySelector('[data-answers-subtitle]');
+        if (subtitle instanceof HTMLElement) {
+            subtitle.textContent = acceptedId !== null
+                ? 'Đã có câu trả lời được chấp nhận'
+                : 'Cùng trao đổi và chia sẻ lời giải';
+        }
+    } catch (error) {
+        console.error(error);
+    } finally {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+        delete form.dataset.submitting;
+    }
+});
+
+document.addEventListener('submit', async (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement) || !form.matches('form[data-bookmark-form]')) return;
+
+    const button = form.querySelector('button[type="submit"]');
+    const label = button?.querySelector('[data-bookmark-label]');
+    const feedback = form.querySelector('[data-bookmark-feedback]');
+    const storeAction = form.dataset.bookmarkStoreAction;
+    const destroyAction = form.dataset.bookmarkDestroyAction;
+    const savedLabel = form.dataset.bookmarkSavedLabel;
+    const unsavedLabel = form.dataset.bookmarkUnsavedLabel;
+    if (
+        !(button instanceof HTMLButtonElement)
+        || !(label instanceof HTMLElement)
+        || !(feedback instanceof HTMLElement)
+        || !storeAction
+        || !destroyAction
+        || !savedLabel
+        || !unsavedLabel
+    ) {
+        console.error('Không thể xử lý nút lưu do thiếu dữ liệu giao diện.');
+        return;
+    }
+
+    event.preventDefault();
+    if (form.dataset.submitting === 'true') return;
+
+    form.dataset.submitting = 'true';
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    feedback.className = 'sr-only';
+    feedback.textContent = '';
+
+    try {
+        const response = await fetch(form.action, {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: new FormData(form),
+            credentials: 'same-origin',
+        });
+        let result;
+
+        try {
+            result = await response.json();
+        } catch {
+            throw new Error('Không nhận được phản hồi hợp lệ từ máy chủ.');
+        }
+
+        if (!response.ok || typeof result.saved !== 'boolean') {
+            throw new Error(result.message || 'Không thể cập nhật mục đã lưu.');
+        }
+
+        button.classList.toggle('bookmark-button--saved', result.saved);
+        button.setAttribute('aria-pressed', String(result.saved));
+        label.textContent = result.saved ? savedLabel : unsavedLabel;
+        form.action = result.saved ? destroyAction : storeAction;
+
+        const methodOverride = form.querySelector('input[name="_method"]');
+        if (result.saved) {
+            if (methodOverride instanceof HTMLInputElement) {
+                methodOverride.value = 'DELETE';
+                methodOverride.disabled = false;
+            } else {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = '_method';
+                input.value = 'DELETE';
+                form.append(input);
+            }
+        } else {
+            methodOverride?.remove();
+        }
+
+        feedback.textContent = result.message || label.textContent;
+    } catch (error) {
+        feedback.className = 'text-xs text-rose-600 dark:text-rose-400';
+        feedback.textContent = error instanceof TypeError
+            ? 'Không thể kết nối. Hãy kiểm tra trạng thái đã lưu rồi thử lại.'
+            : (error instanceof Error ? error.message : 'Không thể cập nhật mục đã lưu.');
+    } finally {
+        button.disabled = false;
+        button.removeAttribute('aria-busy');
+        delete form.dataset.submitting;
+    }
+});
+
+const friendRequestFeedback = document.querySelector('[data-friend-request-feedback]');
+
+function showFriendRequestFeedback(message, isError = false) {
+    if (!friendRequestFeedback) return;
+
+    friendRequestFeedback.className = isError
+        ? 'rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200'
+        : 'rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200';
+    friendRequestFeedback.textContent = message;
+}
+
+document.addEventListener('submit', async (event) => {
+    const form = event.target.closest('form[data-friend-request-action]');
+    if (!form) return;
+
+    event.preventDefault();
+    if (form.dataset.submitting === 'true') return;
+
+    const button = form.querySelector('button[type="submit"]');
+    if (!(button instanceof HTMLButtonElement)) return;
+
+    const requestCard = form.closest('[data-friend-request-card]');
+    form.dataset.submitting = 'true';
+    const originalButtonContent = button.innerHTML;
+    requestCard?.querySelectorAll('button[type="submit"]').forEach((actionButton) => {
+        actionButton.disabled = true;
+    });
+    button.setAttribute('aria-busy', 'true');
+    button.innerHTML = '<svg class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path></svg><span>Đang xử lý...</span>';
+
+    try {
+        const response = await fetch(form.action, {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: new FormData(form),
+            credentials: 'same-origin',
+        });
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.message || 'Không thể xử lý lời mời. Vui lòng thử lại.');
+        }
+
+        const requestList = requestCard?.closest('[data-friend-request-list]');
+        const requestCount = document.querySelector('[data-friend-request-count]');
+        const nextRequestCount = Math.max(0, Number(requestCount?.textContent || 0) - 1);
+
+        if (requestCount) {
+            requestCount.textContent = String(nextRequestCount);
+            if (nextRequestCount === 0) {
+                requestCount.parentElement.className = 'px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-white/20 text-white';
+            }
+        }
+        if (form.dataset.friendRequestAction === 'accept') {
+            const friendCount = document.querySelector('[data-friend-count]');
+            if (friendCount) friendCount.textContent = String(Number(friendCount.textContent || 0) + 1);
+        }
+
+        requestCard?.remove();
+
+        if (requestList && !requestList.querySelector('[data-friend-request-card]')) {
+            requestList.innerHTML = `<div class="col-span-full rounded-2xl border border-dashed border-blue-200 bg-blue-50/60 px-6 py-10 text-center text-sm text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">${nextRequestCount === 0 ? 'Hiện tại bạn đã phản hồi hết các lời mời kết bạn.' : 'Bạn đã xử lý hết lời mời trên trang này. Hãy dùng phân trang để xem thêm.'}</div>`;
+            if (nextRequestCount === 0) {
+                requestList.parentElement?.querySelector('[data-friend-request-pagination]')?.remove();
+            }
+        }
+
+        showFriendRequestFeedback(result.message);
+    } catch (error) {
+        requestCard?.querySelectorAll('button[type="submit"]').forEach((actionButton) => {
+            actionButton.disabled = false;
+        });
+        if (!requestCard) button.disabled = false;
+        button.removeAttribute('aria-busy');
+        button.innerHTML = originalButtonContent;
+        delete form.dataset.submitting;
+        showFriendRequestFeedback(
+            error instanceof Error ? error.message : 'Không thể kết nối. Vui lòng thử lại.',
+            true
+        );
+    }
+});
+
+const formReturnPositionKey = 'forum-form-return-position';
+const questionReturnPositionKey = 'forum-question-return-position';
+let scrollRestorationRevision = 0;
+
+window.addEventListener('forum:scroll-to-top', () => {
+    scrollRestorationRevision += 1;
+
+    try {
+        sessionStorage.removeItem(formReturnPositionKey);
+        sessionStorage.removeItem(questionReturnPositionKey);
+    } catch (error) {
+        console.error('Không thể hủy vị trí cuộn đã lưu.', error);
+    }
+});
+
+document.addEventListener('submit', (event) => {
+    if (event.defaultPrevented || !(event.target instanceof HTMLFormElement)) return;
+
+    const form = event.target;
+    if (form.method.toUpperCase() === 'GET') return;
+
+    const action = new URL(form.action, window.location.href);
+    if (action.origin !== window.location.origin) return;
+
+    try {
+        sessionStorage.setItem(formReturnPositionKey, JSON.stringify({
+            page: window.location.pathname + window.location.search,
+            scrollY: window.scrollY,
+            expiresAt: Date.now() + 120000,
+        }));
+    } catch (error) {
+        console.error('Không thể lưu vị trí cuộn khi gửi biểu mẫu.', error);
+    }
+});
+
+window.addEventListener('pageshow', () => {
+    let returnPosition;
+
+    try {
+        const storedPosition = sessionStorage.getItem(formReturnPositionKey);
+        if (!storedPosition) return;
+
+        sessionStorage.removeItem(formReturnPositionKey);
+        returnPosition = JSON.parse(storedPosition);
+    } catch (error) {
+        console.error('Không thể khôi phục vị trí cuộn sau khi gửi biểu mẫu.', error);
+        return;
+    }
+
+    if (
+        returnPosition.page !== window.location.pathname + window.location.search
+        || !Number.isFinite(returnPosition.scrollY)
+        || returnPosition.expiresAt < Date.now()
+    ) return;
+
+    const restorationRevision = scrollRestorationRevision;
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            if (restorationRevision === scrollRestorationRevision) {
+                window.scrollTo(0, returnPosition.scrollY);
+            }
+        });
+    });
+});
 
 const editableInputTypes = new Set([
     'text',
@@ -317,8 +699,6 @@ document.addEventListener('pointercancel', () => {
 });
 window.addEventListener('blur', hideWritingCursor);
 
-const questionReturnPositionKey = 'forum-question-return-position';
-
 document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) {
         return;
@@ -365,8 +745,13 @@ window.addEventListener('pageshow', () => {
         return;
     }
 
+    const restorationRevision = scrollRestorationRevision;
     requestAnimationFrame(() => {
-        requestAnimationFrame(() => window.scrollTo(0, savedPosition.scrollY));
+        requestAnimationFrame(() => {
+            if (restorationRevision === scrollRestorationRevision) {
+                window.scrollTo(0, savedPosition.scrollY);
+            }
+        });
     });
 });
 

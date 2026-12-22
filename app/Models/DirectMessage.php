@@ -12,6 +12,7 @@ class DirectMessage extends Model
 
     protected $casts = [
         'read_at' => 'datetime',
+        'is_hidden' => 'boolean',
     ];
 
     public function sender(): BelongsTo
@@ -24,12 +25,19 @@ class DirectMessage extends Model
         return $this->belongsTo(User::class, 'receiver_id');
     }
 
+    public function user(): BelongsTo
+    {
+        return $this->sender();
+    }
+
     public function scopeBetweenUsers(Builder $query, int $user1Id, int $user2Id): Builder
     {
-        return $query->where(function ($q) use ($user1Id, $user2Id) {
-            $q->where('sender_id', $user1Id)->where('receiver_id', $user2Id);
-        })->orWhere(function ($q) use ($user1Id, $user2Id) {
-            $q->where('sender_id', $user2Id)->where('receiver_id', $user1Id);
+        return $query->where(function ($query) use ($user1Id, $user2Id) {
+            $query->where(function ($query) use ($user1Id, $user2Id) {
+                $query->where('sender_id', $user1Id)->where('receiver_id', $user2Id);
+            })->orWhere(function ($query) use ($user1Id, $user2Id) {
+                $query->where('sender_id', $user2Id)->where('receiver_id', $user1Id);
+            });
         });
     }
 

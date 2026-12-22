@@ -39,6 +39,14 @@
               <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center font-bold text-lg shadow-xs">
                 ✓
               </div>
+            @elseif($type === 'reputation_up')
+              <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center font-bold text-base shadow-xs">
+                ▲
+              </div>
+            @elseif(in_array($type, ['reputation_deducted', 'content_removed', 'reported', 'moderation_report'], true))
+              <div class="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-900/60 text-red-600 dark:text-red-300 flex items-center justify-center font-bold text-base shadow-xs">
+                {{ $type === 'reputation_deducted' ? '▼' : ($type === 'content_removed' ? '🚫' : ($type === 'moderation_report' ? '🛡' : '⚠')) }}
+              </div>
             @elseif($type === 'answer')
               <div class="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/60 text-blue-600 dark:text-blue-300 flex items-center justify-center font-bold text-base shadow-xs">
                 💬

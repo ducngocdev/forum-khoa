@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Question;
 use App\Models\Tag;
+use App\Support\Forum;
 use Illuminate\Support\Facades\DB;
 
 class HomeController extends Controller
@@ -23,24 +24,18 @@ class HomeController extends Controller
             ->withCount([
                 'answers',
                 'comments',
-                'votes as yes_votes_count' => fn ($votes) => $votes->where('value', 1),
-                'votes as no_votes_count' => fn ($votes) => $votes->where('value', -1),
             ])
             ->where('is_hidden', false)
-            ->when(auth()->check(), fn ($query) => $query->withExists([
-                'bookmarks as is_saved' => fn ($bookmarks) => $bookmarks->where('user_id', auth()->id()),
-            ]))
+            ->when(auth()->check(), fn ($query) => $query
+                ->with(['votes' => fn ($votes) => $votes->where('user_id', auth()->id())])
+                ->withExists([
+                    'bookmarks as is_saved' => fn ($bookmarks) => $bookmarks->where('user_id', auth()->id()),
+                ]))
             ->latest()
             ->limit(6)
             ->get();
 
-        $topContributors = DB::table('v_top_contributors')
-            ->leftJoin('users as contributor', 'contributor.id', '=', 'v_top_contributors.id')
-            ->select('v_top_contributors.*', 'contributor.avatar_path')
-            ->where('contributor.is_banned', false)
-            ->orderByDesc('v_top_contributors.reputation')
-            ->limit(5)
-            ->get();
+        $topContributors = Forum::topContributors(5);
         $popularTags = Tag::withCount('questions')->orderByDesc('questions_count')->limit(12)->get();
 
         return view('home', compact(

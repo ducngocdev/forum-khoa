@@ -17,9 +17,10 @@
         <title>{{ config('app.name', 'Hỏi đáp Khoa') }}</title>
         <link rel="icon" href="{{ asset('logo.png') }}" type="image/png">
 
-        <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700&display=swap" rel="stylesheet" />
+        <!-- Fonts (hỗ trợ đầy đủ dấu tiếng Việt sắc nét) -->
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
         @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -36,6 +37,9 @@
             <div class="ambient-orb ambient-orb--4"></div>
             <div class="ambient-orb ambient-orb--5"></div>
             <div class="ambient-aurora-wave"></div>
+            <div class="sky-cloud sky-cloud--1"></div>
+            <div class="sky-cloud sky-cloud--2"></div>
+            <div class="sky-cloud sky-cloud--3"></div>
             <div class="ambient-grid-pattern"></div>
             <canvas id="ambient-particles-canvas" class="ambient-particles-canvas"></canvas>
         </div>

@@ -10,7 +10,7 @@
         <link rel="icon" href="{{ asset('logo.png') }}" type="image/png">
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700&display=swap" rel="stylesheet">
-        @vite(['resources/css/app.css', 'resources/css/auth.css', 'resources/js/app.js'])
+        @vite(['resources/css/app.css', 'resources/css/auth.css', 'resources/js/auth.js'])
     </head>
     <body class="font-sans antialiased auth-body-animated">
         <div class="ambient-scenery-wrapper" aria-hidden="true">
@@ -31,6 +31,13 @@
                     <div class="auth-orbit auth-orbit--two"></div>
                     <div class="auth-yeti" data-auth-yeti aria-hidden="true">
                         <svg viewBox="0 0 240 240" role="presentation" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <radialGradient id="auth-yeti-hand-gradient" cx="30%" cy="25%" r="75%">
+                                    <stop offset="0" stop-color="#fff"/>
+                                    <stop offset=".72" stop-color="#fff"/>
+                                    <stop offset="1" stop-color="#e9ddf3"/>
+                                </radialGradient>
+                            </defs>
                             <circle cx="120" cy="120" r="112" fill="#d9b8f4"/>
                             <path d="M37 216c5-43 38-70 83-70s78 27 83 70" fill="#fff" stroke="#57376f" stroke-width="4" stroke-linecap="round"/>
                             <path d="M70 92c0-34 22-57 50-57s50 23 50 57v39c0 31-22 53-50 53s-50-22-50-53V92Z" fill="#f3e7fc" stroke="#57376f" stroke-width="4"/>
@@ -40,8 +47,12 @@
                             <ellipse cx="147" cy="112" rx="5" ry="7" fill="#57376f" class="auth-yeti__eye"/>
                             <path d="M116 119c-4 0-6 4-4 7l5 7c2 2 5 2 7 0l5-7c2-3 0-7-4-7h-9Z" fill="#755187"/>
                             <path d="M102 143c10 9 26 9 36 0" fill="none" stroke="#57376f" stroke-width="4" stroke-linecap="round" class="auth-yeti__mouth"/>
-                            <path d="M42 133c17-8 35-13 51-15l8 24c-18 6-37 12-53 16l-6-25Z" fill="#fff" stroke="#57376f" stroke-width="4" stroke-linejoin="round" class="auth-yeti__arm auth-yeti__arm--left"/>
-                            <path d="M198 133c-17-8-35-13-51-15l-8 24c18 6 37 12 53 16l6-25Z" fill="#fff" stroke="#57376f" stroke-width="4" stroke-linejoin="round" class="auth-yeti__arm auth-yeti__arm--right"/>
+                            <g class="auth-yeti__hand auth-yeti__hand--left">
+                                <circle cx="37" cy="216" r="19" fill="url(#auth-yeti-hand-gradient)" stroke="#57376f" stroke-width="4"/>
+                            </g>
+                            <g class="auth-yeti__hand auth-yeti__hand--right">
+                                <circle cx="203" cy="216" r="19" fill="url(#auth-yeti-hand-gradient)" stroke="#57376f" stroke-width="4"/>
+                            </g>
                             <path d="M81 174c12-8 24-12 39-12s27 4 39 12c-12 14-25 21-39 21s-27-7-39-21Z" fill="#e5d1f6"/>
                         </svg>
                     </div>
