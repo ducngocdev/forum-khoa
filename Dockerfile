@@ -2,7 +2,7 @@ FROM php:8.2-cli
 
 RUN apt-get update \
     && apt-get install -y git unzip libpng-dev libjpeg-dev libonig-dev libxml2-dev \
-    && docker-php-ext-install pdo_mysql mbstring gd \
+    && docker-php-ext-install pdo_mysql pdo_sqlite mbstring gd \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
@@ -16,7 +16,8 @@ RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
 WORKDIR /app
 COPY . .
 
-RUN composer install --no-dev --optimize-autoloader --no-interaction \
+RUN touch database/database.sqlite \
+    && composer install --no-dev --optimize-autoloader --no-interaction \
     && npm ci \
     && npm run build \
     && php artisan route:cache \
