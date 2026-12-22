@@ -77,6 +77,27 @@ if (migrationCount === 0) {
   for (const name of names) insert.run(name);
 }
 
+db.exec(`CREATE VIEW IF NOT EXISTS v_subject_stats AS
+  SELECT s.id, s.code, s.name,
+    COUNT(q.id) AS total_questions,
+    COALESCE(SUM(CASE WHEN q.accepted_answer_id IS NOT NULL THEN 1 ELSE 0 END), 0) AS answered_questions,
+    COALESCE(SUM(CASE WHEN q.accepted_answer_id IS NULL THEN 1 ELSE 0 END), 0) AS unanswered_questions
+  FROM subjects s
+  LEFT JOIN questions q ON q.subject_id = s.id AND q.is_hidden = 0
+  GROUP BY s.id, s.code, s.name`);
+
+db.exec(`CREATE VIEW IF NOT EXISTS v_top_contributors AS
+  SELECT u.id, u.name, u.reputation,
+    CASE WHEN u.reputation > 0 THEN u.reputation ELSE 0 END AS display_reputation,
+    COUNT(DISTINCT q.id) AS questions,
+    COUNT(DISTINCT a.id) AS answers,
+    COUNT(DISTINCT aq.id) AS accepted
+  FROM users u
+  LEFT JOIN questions q ON q.user_id = u.id AND q.is_hidden = 0
+  LEFT JOIN answers a ON a.user_id = u.id AND a.is_hidden = 0
+  LEFT JOIN questions aq ON aq.id = a.question_id AND aq.accepted_answer_id = a.id AND aq.is_hidden = 0
+  GROUP BY u.id, u.name, u.reputation`);
+
 db.exec('COMMIT');
 
 const users = db.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'users'").get();
